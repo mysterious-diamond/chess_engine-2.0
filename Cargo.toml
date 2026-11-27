@@ -1,0 +1,8 @@
+[package]
+name = "chess_engine-2"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+glam = "0.34.3"
+macroquad = "0.4.16"
