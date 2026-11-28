@@ -69,8 +69,8 @@ impl Board {
             wq: 576460752303423488,
             wk: 1152921504606846976,
             bp: 65280,
-            bn: 36,
-            bb: 66,
+            bn: 66,
+            bb: 36,
             br: 129,
             bq: 8,
             bk: 16,
@@ -94,6 +94,18 @@ impl Board {
                 draw_texture(&textures.wq, x, y, WHITE);
             } else if self.wk & (1u64 << i) != 0 {
                 draw_texture(&textures.wk, x, y, WHITE);
+            } else if self.bp & (1u64 << i) != 0 {
+                draw_texture(&textures.bp, x, y, WHITE);
+            } else if self.bn & (1u64 << i) != 0 {
+                draw_texture(&textures.bn, x, y, WHITE);
+            } else if self.bb & (1u64 << i) != 0 {
+                draw_texture(&textures.bb, x, y, WHITE);
+            } else if self.br & (1u64 << i) != 0 {
+                draw_texture(&textures.br, x, y, WHITE);
+            } else if self.bq & (1u64 << i) != 0 {
+                draw_texture(&textures.bq, x, y, WHITE);
+            } else if self.bk & (1u64 << i) != 0 {
+                draw_texture(&textures.bk, x, y, WHITE);
             }
         }
     }
