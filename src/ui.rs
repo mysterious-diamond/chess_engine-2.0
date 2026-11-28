@@ -84,6 +84,16 @@ impl Board {
 
             if self.wp & (1u64 << i) != 0 {
                 draw_texture(&textures.wp, x, y, WHITE);
+            } else if self.wn & (1u64 << i) != 0 {
+                draw_texture(&textures.wn, x, y, WHITE);
+            } else if self.wb & (1u64 << i) != 0 {
+                draw_texture(&textures.wb, x, y, WHITE);
+            } else if self.wr & (1u64 << i) != 0 {
+                draw_texture(&textures.wr, x, y, WHITE);
+            } else if self.wq & (1u64 << i) != 0 {
+                draw_texture(&textures.wq, x, y, WHITE);
+            } else if self.wk & (1u64 << i) != 0 {
+                draw_texture(&textures.wk, x, y, WHITE);
             }
         }
     }
