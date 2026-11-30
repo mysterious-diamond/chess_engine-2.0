@@ -4,19 +4,20 @@ use macroquad::{
     window::{clear_background, next_frame},
 };
 
-use crate::ui::{Board, Textures, chess_window, draw_board};
+use crate::ui::{Game, chess_window};
 
 mod ui;
 
 #[macroquad::main(chess_window)]
 async fn main() {
-    let mut board: Board = Board::new();
-    let textures: Textures = Textures::new();
+    let mut game: Game = Game::new();
 
     loop {
+        game.step();
         clear_background(BLACK);
-        draw_board();
-        board.render_pieces(&textures);
+
+        game.draw_board();
+        game.render_pieces();
         next_frame().await;
     }
 }
