@@ -6,6 +6,7 @@ use macroquad::{
 
 use crate::ui::{Game, chess_window};
 
+mod board;
 mod ui;
 
 #[macroquad::main(chess_window)]

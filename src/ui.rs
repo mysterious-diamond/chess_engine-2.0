@@ -7,6 +7,8 @@ use macroquad::{
     window::Conf,
 };
 
+use crate::board::Board;
+
 pub const CELL_SIZE: f32 = 100.0;
 pub const HEIGHT: f32 = 8.0 * CELL_SIZE;
 pub const WIDTH: f32 = 8.0 * CELL_SIZE;
@@ -15,21 +17,6 @@ pub struct Game {
     pub board: Board,
     pub game_flags: GameFlags,
     pub textures: Textures,
-}
-
-pub struct Board {
-    pub wp: u64,
-    pub wn: u64,
-    pub wb: u64,
-    pub wr: u64,
-    pub wq: u64,
-    pub wk: u64,
-    pub bp: u64,
-    pub bb: u64,
-    pub bn: u64,
-    pub br: u64,
-    pub bq: u64,
-    pub bk: u64,
 }
 
 pub struct Textures {
@@ -79,33 +66,14 @@ impl Game {
     }
     pub fn step(&mut self) {
         if is_mouse_button_pressed(MouseButton::Left) {
-            let game_flags = &mut self.game_flags;
-            let (x, y) = mouse_position();
-
-            let (column, row) = ((x / CELL_SIZE) as u16, (y / CELL_SIZE) as u16);
-            let cell = column + row * 8;
-
-            if let Some(val) = self.board.get_piece_on_cell(cell) {
-                if game_flags.is_placing {
-                    self.board
-                        .toggle_piece_on_cell(&val, game_flags.selected_cell);
-                    self.board.toggle_piece_on_cell(&val, cell);
-                } else {
-                    game_flags.is_placing = true;
-                    game_flags.selected_piece = Some(val);
-                    game_flags.selected_cell = cell;
-                }
-            }
+            self.handle_placement();
         }
     }
     pub fn render_pieces(&self) {
         for i in 0..64 {
             // If piece on this cell is being placed, draw it on the camera pos instead
             if self.game_flags.is_placing && i == self.game_flags.selected_cell {
-                let (x, y) = mouse_position();
-
-                let selected_piece = self.game_flags.selected_piece.unwrap();
-                draw_texture(&self.get_piece_texture(&selected_piece), x, y, WHITE);
+                self.draw_selected_piece();
                 continue;
             }
 
@@ -120,7 +88,7 @@ impl Game {
             }
 
             let piece = piece.unwrap();
-            draw_texture(&self.get_piece_texture(&piece), x, y, WHITE);
+            draw_texture(&self.get_piece_texture(piece), x, y, WHITE);
         }
     }
     pub fn draw_board(&self) {
@@ -130,27 +98,17 @@ impl Game {
 
             let x: f32 = col as f32 * CELL_SIZE;
             let y: f32 = row as f32 * CELL_SIZE;
-            if (i % 2 == 0 && row % 2 == 0) || (i % 2 == 1 && row % 2 == 1) {
-                draw_rectangle(
-                    x,
-                    y,
-                    CELL_SIZE,
-                    CELL_SIZE,
-                    Color::new(0.4627, 0.5882, 0.3373, 1.0),
-                );
+            let color: Color = if (i % 2 == 0 && row % 2 == 0) || (i % 2 == 1 && row % 2 == 1) {
+                Color::new(0.4627, 0.5882, 0.3373, 1.0)
             } else {
-                draw_rectangle(
-                    x,
-                    y,
-                    CELL_SIZE,
-                    CELL_SIZE,
-                    Color::new(0.9333, 0.9333, 0.8235, 1.0),
-                );
-            }
+                Color::new(0.9333, 0.9333, 0.8235, 1.0)
+            };
+
+            draw_rectangle(x, y, CELL_SIZE, CELL_SIZE, color);
         }
     }
 
-    fn get_piece_texture(&self, piece: &Piece) -> Texture2D {
+    fn get_piece_texture(&self, piece: Piece) -> Texture2D {
         match piece {
             Piece::WhitePawn => self.textures.wp.clone(),
             Piece::WhiteKnight => self.textures.wn.clone(),
@@ -165,6 +123,38 @@ impl Game {
             Piece::BlackQueen => self.textures.bq.clone(),
             Piece::BlackKing => self.textures.bk.clone(),
         }
+    }
+    fn handle_placement(&mut self) {
+        let game_flags = &mut self.game_flags;
+        let (x, y) = mouse_position();
+
+        let (column, row) = ((x / CELL_SIZE) as u16, (y / CELL_SIZE) as u16);
+        let cell = column + row * 8;
+        let piece = self.board.get_piece_on_cell(cell);
+
+        if game_flags.is_placing {
+            let selected_piece = game_flags.selected_piece.unwrap();
+            let selected_cell = game_flags.selected_cell;
+
+            self.board
+                .toggle_piece_on_cell(selected_piece, selected_cell);
+            self.board.toggle_piece_on_cell(selected_piece, cell);
+
+            game_flags.is_placing = false;
+            game_flags.selected_piece = None;
+        }
+
+        if let Some(val) = piece {
+            game_flags.is_placing = true;
+            game_flags.selected_piece = Some(val);
+            game_flags.selected_cell = cell;
+        }
+    }
+    fn draw_selected_piece(&self) {
+        let (x, y) = mouse_position();
+
+        let selected_piece = self.game_flags.selected_piece.unwrap();
+        draw_texture(&self.get_piece_texture(selected_piece), x, y, WHITE);
     }
 }
 
@@ -183,71 +173,6 @@ impl Textures {
             br: Texture2D::from_file_with_format(include_bytes!("../assets/br.png"), None),
             bq: Texture2D::from_file_with_format(include_bytes!("../assets/bq.png"), None),
             bk: Texture2D::from_file_with_format(include_bytes!("../assets/bk.png"), None),
-        }
-    }
-}
-
-impl Board {
-    pub fn new() -> Board {
-        Board {
-            wp: 71776119061217280,
-            wn: 4755801206503243776,
-            wb: 2594073385365405696,
-            wr: 9295429630892703744,
-            wq: 576460752303423488,
-            wk: 1152921504606846976,
-            bp: 65280,
-            bn: 66,
-            bb: 36,
-            br: 129,
-            bq: 8,
-            bk: 16,
-        }
-    }
-
-    fn get_piece_on_cell(&self, cell: u16) -> Option<Piece> {
-        if self.wp & (1u64 << cell) != 0 {
-            Some(Piece::WhitePawn)
-        } else if self.wn & (1u64 << cell) != 0 {
-            Some(Piece::WhiteKnight)
-        } else if self.wb & (1u64 << cell) != 0 {
-            Some(Piece::WhiteBishop)
-        } else if self.wr & (1u64 << cell) != 0 {
-            Some(Piece::WhiteRook)
-        } else if self.wq & (1u64 << cell) != 0 {
-            Some(Piece::WhiteQueen)
-        } else if self.wk & (1u64 << cell) != 0 {
-            Some(Piece::WhiteKing)
-        } else if self.bp & (1u64 << cell) != 0 {
-            Some(Piece::BlackPawn)
-        } else if self.bn & (1u64 << cell) != 0 {
-            Some(Piece::BlackKnight)
-        } else if self.bb & (1u64 << cell) != 0 {
-            Some(Piece::BlackBishop)
-        } else if self.br & (1u64 << cell) != 0 {
-            Some(Piece::BlackRook)
-        } else if self.bq & (1u64 << cell) != 0 {
-            Some(Piece::BlackQueen)
-        } else if self.bk & (1u64 << cell) != 0 {
-            Some(Piece::BlackKing)
-        } else {
-            None
-        }
-    }
-    fn toggle_piece_on_cell(&mut self, piece: &Piece, cell: u16) {
-        match piece {
-            Piece::WhitePawn => self.wp ^= 1u64 << cell,
-            Piece::WhiteKnight => self.wn ^= 1u64 << cell,
-            Piece::WhiteBishop => self.wb ^= 1u64 << cell,
-            Piece::WhiteRook => self.wr ^= 1u64 << cell,
-            Piece::WhiteQueen => self.wq ^= 1u64 << cell,
-            Piece::WhiteKing => self.wk ^= 1u64 << cell,
-            Piece::BlackPawn => self.bp ^= 1u64 << cell,
-            Piece::BlackKnight => self.bn ^= 1u64 << cell,
-            Piece::BlackBishop => self.bb ^= 1u64 << cell,
-            Piece::BlackRook => self.br ^= 1u64 << cell,
-            Piece::BlackQueen => self.bq ^= 1u64 << cell,
-            Piece::BlackKing => self.bk ^= 1u64 << cell,
         }
     }
 }
