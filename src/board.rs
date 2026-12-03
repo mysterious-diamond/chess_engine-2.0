@@ -90,12 +90,14 @@ impl Board {
     }
 
     fn get_pawn_legal_moves(&self, pos: u16) -> Vec<u32> {
+        println!("ye");
         let mut moves: Vec<u32> = Vec::new();
         let is_white = self.is_piece_white(self.get_piece_on_cell(pos).unwrap());
         let dir: i8 = if is_white { 1 } else { -1 };
         let promotion_row = if is_white { 7 } else { 0 };
 
         let target = (pos as i8 + 8 * dir) as u16;
+        println!("{}", target);
         // forward path
         if self.get_piece_on_cell(target).is_none() {
             let is_promote = (target / 8) == promotion_row;

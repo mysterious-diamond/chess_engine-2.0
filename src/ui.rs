@@ -177,6 +177,15 @@ impl Game {
             game_flags.selected_piece = Some(val);
             game_flags.selected_legal_moves = Some(self.board.get_legal_moves_of_piece(val, cell));
             game_flags.selected_cell = cell;
+
+            println!(
+                "{}",
+                game_flags
+                    .selected_legal_moves
+                    .as_ref()
+                    .expect("i guess")
+                    .len()
+            );
             self.game_flags = game_flags;
         }
     }
