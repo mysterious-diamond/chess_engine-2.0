@@ -1,4 +1,4 @@
-use crate::ui::Piece;
+use crate::{engine::generate_move, ui::Piece};
 
 pub struct Board {
     pub wp: u64,
@@ -22,14 +22,14 @@ impl Board {
             wn: 4755801206503243776,
             wb: 2594073385365405696,
             wr: 9295429630892703744,
-            wq: 576460752303423488,
-            wk: 1152921504606846976,
+            wq: 1152921504606846976,
+            wk: 576460752303423488,
             bp: 65280,
             bn: 66,
             bb: 36,
             br: 129,
-            bq: 8,
-            bk: 16,
+            bq: 16,
+            bk: 8,
         }
     }
     pub fn get_piece_on_cell(&self, cell: u16) -> Option<Piece> {
@@ -78,25 +78,119 @@ impl Board {
         }
     }
 
-    fn get_legal_moves_of_piece(piece: Piece, pos: u16) -> Vec<u32> {}
-}
+    pub fn get_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
+        match piece {
+            Piece::WhitePawn | Piece::BlackPawn => self.get_pawn_legal_moves(pos),
+            Piece::WhiteKnight | Piece::BlackKnight => self.get_knight_legal_moves(pos),
+            Piece::WhiteBishop | Piece::BlackBishop => self.get_bishop_legal_moves(pos),
+            Piece::WhiteRook | Piece::BlackRook => self.get_rook_legal_moves(pos),
+            Piece::WhiteQueen | Piece::BlackQueen => self.get_queen_legal_moves(pos),
+            Piece::WhiteKing | Piece::BlackKing => self.get_king_legal_moves(pos),
+        }
+    }
 
-pub fn generate_move(
-    origin: u8,
-    target: u8,
-    is_castle: bool,
-    is_promote: bool,
-    is_capture: bool,
-    is_en_passant: bool,
-) -> u32 {
-    let mut move_data: u32 = 0;
+    fn get_pawn_legal_moves(&self, pos: u16) -> Vec<u32> {
+        let mut moves: Vec<u32> = Vec::new();
+        let is_white = self.is_piece_white(self.get_piece_on_cell(pos).unwrap());
+        let dir: i8 = if is_white { 1 } else { -1 };
+        let promotion_row = if is_white { 7 } else { 0 };
 
-    move_data ^= (origin << 12) as u32;
-    move_data ^= (target << 4) as u32;
-    move_data ^= if is_castle { 8 } else { 0 };
-    move_data ^= if is_promote { 4 } else { 0 };
-    move_data ^= if is_capture { 2 } else { 0 };
-    move_data ^= if is_en_passant { 1 } else { 0 };
+        let target = (pos as i8 + 8 * dir) as u16;
+        // forward path
+        if self.get_piece_on_cell(target).is_none() {
+            let is_promote = (target / 8) == promotion_row;
+            moves.push(generate_move(
+                pos as u8,
+                target as u8,
+                false,
+                is_promote,
+                false,
+                false,
+            ));
 
-    move_data
+            let target: u16 = (target as i8 + 8 * dir) as u16;
+            let is_empty = self.get_piece_on_cell(target).is_none();
+            let is_moved = (pos / 8) != if is_white { 1 } else { 6 };
+
+            if !is_promote && is_empty && !is_moved {
+                let is_promote = (target / 8) == promotion_row;
+
+                moves.push(generate_move(
+                    pos as u8,
+                    target as u8,
+                    false,
+                    is_promote,
+                    false,
+                    false,
+                ));
+            }
+        }
+
+        // diag - 1
+        let target = (pos as i8 + 7 * dir) as u16;
+        let piece_on_target = self.get_piece_on_cell(target);
+        let is_enemy_on_target =
+            !piece_on_target.is_none() && self.is_piece_white(piece_on_target.unwrap()) != is_white;
+
+        if target / 8 == pos / 8 && is_enemy_on_target {
+            let is_promote = target / 8 == promotion_row;
+
+            moves.push(generate_move(
+                pos as u8,
+                target as u8,
+                false,
+                is_promote,
+                true,
+                false,
+            ));
+        }
+
+        // diag - 2
+        let target = (pos as i8 + 9 * dir) as u16;
+        let piece_on_target = self.get_piece_on_cell(target);
+        let is_enemy_on_target =
+            !piece_on_target.is_none() && self.is_piece_white(piece_on_target.unwrap()) != is_white;
+
+        if target / 8 == pos / 8 && is_enemy_on_target {
+            let is_promote = target / 8 == promotion_row;
+
+            moves.push(generate_move(
+                pos as u8,
+                target as u8,
+                false,
+                is_promote,
+                true,
+                false,
+            ));
+        }
+
+        moves
+    }
+    fn get_knight_legal_moves(&self, pos: u16) -> Vec<u32> {
+        vec![]
+    }
+    fn get_bishop_legal_moves(&self, pos: u16) -> Vec<u32> {
+        vec![]
+    }
+    fn get_rook_legal_moves(&self, pos: u16) -> Vec<u32> {
+        vec![]
+    }
+    fn get_queen_legal_moves(&self, pos: u16) -> Vec<u32> {
+        vec![]
+    }
+    fn get_king_legal_moves(&self, pos: u16) -> Vec<u32> {
+        vec![]
+    }
+
+    fn is_piece_white(&self, piece: Piece) -> bool {
+        matches!(
+            piece,
+            Piece::WhitePawn
+                | Piece::WhiteKnight
+                | Piece::WhiteBishop
+                | Piece::WhiteRook
+                | Piece::WhiteQueen
+                | Piece::WhiteKing
+        )
+    }
 }

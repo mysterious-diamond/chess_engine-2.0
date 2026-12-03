@@ -2,12 +2,12 @@ use macroquad::{
     color::{Color, WHITE},
     input::{MouseButton, is_mouse_button_pressed, mouse_position},
     miniquad,
-    shapes::draw_rectangle,
+    shapes::{draw_circle, draw_rectangle},
     texture::{Texture2D, draw_texture},
     window::Conf,
 };
 
-use crate::board::Board;
+use crate::{board::Board, engine::decode_move_data};
 
 pub const CELL_SIZE: f32 = 100.0;
 pub const HEIGHT: f32 = 8.0 * CELL_SIZE;
@@ -34,9 +34,11 @@ pub struct Textures {
     pub bk: Texture2D,
 }
 
+#[derive(Clone)]
 pub struct GameFlags {
     pub is_placing: bool,
     pub selected_piece: Option<Piece>,
+    pub selected_legal_moves: Option<Vec<u32>>,
     pub selected_cell: u16,
 }
 
@@ -69,7 +71,16 @@ impl Game {
             self.handle_placement();
         }
     }
-    pub fn render_pieces(&self) {
+    pub fn render_step(&self) {
+        self.draw_board();
+
+        if self.game_flags.is_placing {
+            self.render_legal_moves();
+        }
+        self.render_pieces();
+    }
+
+    fn render_pieces(&self) {
         for i in 0..64 {
             // If piece on this cell is being placed, draw it on the camera pos instead
             if self.game_flags.is_placing && i == self.game_flags.selected_cell {
@@ -91,7 +102,18 @@ impl Game {
             draw_texture(&self.get_piece_texture(piece), x, y, WHITE);
         }
     }
-    pub fn draw_board(&self) {
+    fn render_legal_moves(&self) {
+        let legal_moves = self.game_flags.selected_legal_moves.clone().unwrap();
+
+        for move_data in legal_moves {
+            let (_, target, _, _, _, _) = decode_move_data(move_data);
+
+            let x = (target % 8) as f32 * CELL_SIZE + CELL_SIZE / 2.0;
+            let y = (target / 8) as f32 * CELL_SIZE + CELL_SIZE / 2.0;
+            draw_circle(x, y, CELL_SIZE - 20.0, Color::new(1.0, 1.0, 1.0, 0.7));
+        }
+    }
+    fn draw_board(&self) {
         for i in 0..64 {
             let col = i % 8;
             let row = i / 8;
@@ -125,7 +147,7 @@ impl Game {
         }
     }
     fn handle_placement(&mut self) {
-        let game_flags = &mut self.game_flags;
+        let mut game_flags = self.game_flags.clone();
         let (x, y) = mouse_position();
 
         let (column, row) = ((x / CELL_SIZE) as u16, (y / CELL_SIZE) as u16);
@@ -134,21 +156,34 @@ impl Game {
 
         if game_flags.is_placing {
             let selected_piece = game_flags.selected_piece.unwrap();
-            let selected_cell = game_flags.selected_cell;
+            let selected_legal_moves = game_flags.selected_legal_moves.clone().unwrap();
 
-            self.board
-                .toggle_piece_on_cell(selected_piece, selected_cell);
-            self.board.toggle_piece_on_cell(selected_piece, cell);
+            for move_data in selected_legal_moves {
+                let (_, target, _, _, _, _) = decode_move_data(move_data);
+                if target as u16 != cell {
+                    continue;
+                }
+
+                self.move_piece(selected_piece, move_data);
+                break;
+            }
 
             game_flags.is_placing = false;
             game_flags.selected_piece = None;
-        }
-
-        if let Some(val) = piece {
+            game_flags.selected_legal_moves = None;
+            self.game_flags = game_flags;
+        } else if let Some(val) = piece {
             game_flags.is_placing = true;
             game_flags.selected_piece = Some(val);
+            game_flags.selected_legal_moves = Some(self.board.get_legal_moves_of_piece(val, cell));
             game_flags.selected_cell = cell;
+            self.game_flags = game_flags;
         }
+    }
+    fn move_piece(&mut self, piece: Piece, move_data: u32) {
+        let (origin, target, _, _, _, _) = decode_move_data(move_data);
+        self.board.toggle_piece_on_cell(piece, origin as u16);
+        self.board.toggle_piece_on_cell(piece, target as u16);
     }
     fn draw_selected_piece(&self) {
         let (x, y) = mouse_position();
@@ -182,6 +217,7 @@ impl GameFlags {
         GameFlags {
             is_placing: false,
             selected_piece: None,
+            selected_legal_moves: None,
             selected_cell: 0,
         }
     }

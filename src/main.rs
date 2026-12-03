@@ -7,6 +7,7 @@ use macroquad::{
 use crate::ui::{Game, chess_window};
 
 mod board;
+mod engine;
 mod ui;
 
 #[macroquad::main(chess_window)]
@@ -17,8 +18,7 @@ async fn main() {
         game.step();
         clear_background(BLACK);
 
-        game.draw_board();
-        game.render_pieces();
+        game.render_step();
         next_frame().await;
     }
 }
