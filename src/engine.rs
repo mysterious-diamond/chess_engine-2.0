@@ -9,7 +9,7 @@ pub fn generate_move(
     let mut move_data: u32 = 0;
 
     move_data ^= (origin as u32) << 12;
-    move_data ^= (target << 4) as u32;
+    move_data ^= (target as u32) << 4;
     move_data ^= if is_castle { 8 } else { 0 };
     move_data ^= if is_promote { 4 } else { 0 };
     move_data ^= if is_capture { 2 } else { 0 };

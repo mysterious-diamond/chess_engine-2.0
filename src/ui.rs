@@ -89,7 +89,7 @@ impl Game {
             }
 
             let x: f32 = (i % 8) as f32 * CELL_SIZE;
-            let y: f32 = (i / 8) as f32 * CELL_SIZE;
+            let y: f32 = (7.0 - (i / 8) as f32) * CELL_SIZE;
 
             let board = &self.board;
 
@@ -109,8 +109,8 @@ impl Game {
             let (_, target, _, _, _, _) = decode_move_data(move_data);
 
             let x = (target % 8) as f32 * CELL_SIZE + CELL_SIZE / 2.0;
-            let y = (target / 8) as f32 * CELL_SIZE + CELL_SIZE / 2.0;
-            draw_circle(x, y, CELL_SIZE - 20.0, Color::new(1.0, 1.0, 1.0, 0.7));
+            let y = (7 - target / 8) as f32 * CELL_SIZE + CELL_SIZE / 2.0;
+            draw_circle(x, y, CELL_SIZE / 2.0 - 10.0, Color::new(0.0, 0.0, 0.0, 0.3));
         }
     }
     fn draw_board(&self) {
@@ -149,6 +149,7 @@ impl Game {
     fn handle_placement(&mut self) {
         let mut game_flags = self.game_flags.clone();
         let (x, y) = mouse_position();
+        let (x, y) = (x, HEIGHT - y);
 
         let (column, row) = ((x / CELL_SIZE) as u16, (y / CELL_SIZE) as u16);
         let cell = column + row * 8;

@@ -18,18 +18,18 @@ pub struct Board {
 impl Board {
     pub fn new() -> Board {
         Board {
-            wp: 71776119061217280,
-            wn: 4755801206503243776,
-            wb: 2594073385365405696,
-            wr: 9295429630892703744,
-            wq: 1152921504606846976,
-            wk: 576460752303423488,
-            bp: 65280,
-            bn: 66,
-            bb: 36,
-            br: 129,
-            bq: 16,
-            bk: 8,
+            wp: 65280,
+            wn: 66,
+            wb: 36,
+            wr: 129,
+            wq: 8,
+            wk: 16,
+            bp: 71776119061217280,
+            bn: 4755801206503243776,
+            bb: 2594073385365405696,
+            br: 9295429630892703744,
+            bq: 576460752303423488,
+            bk: 1152921504606846976,
         }
     }
     pub fn get_piece_on_cell(&self, cell: u16) -> Option<Piece> {
@@ -90,14 +90,13 @@ impl Board {
     }
 
     fn get_pawn_legal_moves(&self, pos: u16) -> Vec<u32> {
-        println!("ye");
         let mut moves: Vec<u32> = Vec::new();
         let is_white = self.is_piece_white(self.get_piece_on_cell(pos).unwrap());
         let dir: i8 = if is_white { 1 } else { -1 };
         let promotion_row = if is_white { 7 } else { 0 };
 
         let target = (pos as i8 + 8 * dir) as u16;
-        println!("{}", target);
+
         // forward path
         if self.get_piece_on_cell(target).is_none() {
             let is_promote = (target / 8) == promotion_row;
