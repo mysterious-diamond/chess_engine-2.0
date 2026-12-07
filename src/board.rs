@@ -32,6 +32,7 @@ impl Board {
             bk: 1152921504606846976,
         }
     }
+
     pub fn get_piece_on_cell(&self, cell: u16) -> Option<Piece> {
         if self.wp & (1u64 << cell) != 0 {
             Some(Piece::WhitePawn)
@@ -171,7 +172,107 @@ impl Board {
         vec![]
     }
     fn get_bishop_legal_moves(&self, pos: u16) -> Vec<u32> {
-        vec![]
+        let mut moves: Vec<u32> = Vec::new();
+        let piece = self.get_piece_on_cell(pos);
+        let is_white = self.is_piece_white(piece.unwrap());
+
+        // left upper diagonal
+        let (mut col, mut row): (u16, u16) = (pos % 8, pos / 8);
+        while col > 0 && row > 0 {
+            col -= 1;
+            row -= 1;
+
+            let cell = col + row * 8;
+            let piece_on_cell = self.get_piece_on_cell(cell);
+            let is_empty = piece_on_cell.is_none();
+
+            if is_empty {
+                moves.push(generate_move(
+                    pos as u8, cell as u8, false, false, false, false,
+                ));
+            } else {
+                let is_diff_team = self.is_piece_white(piece_on_cell.unwrap()) != is_white;
+                if is_diff_team {
+                    moves.push(generate_move(
+                        pos as u8, cell as u8, false, false, true, false,
+                    ));
+                }
+            }
+        }
+
+        // right top diagonal
+        let (mut col, mut row): (u16, u16) = (pos % 8, pos / 8);
+        while col < 7 && row > 0 {
+            col += 1;
+            row -= 1;
+
+            let cell = col + row * 8;
+            let piece_on_cell = self.get_piece_on_cell(cell);
+            let is_empty = piece_on_cell.is_none();
+
+            if is_empty {
+                moves.push(generate_move(
+                    pos as u8, cell as u8, false, false, false, false,
+                ));
+            } else {
+                let is_diff_team = self.is_piece_white(piece_on_cell.unwrap()) != is_white;
+                if is_diff_team {
+                    moves.push(generate_move(
+                        pos as u8, cell as u8, false, false, true, false,
+                    ));
+                }
+            }
+        }
+
+        // left bottom diagonal
+        let (mut col, mut row): (u16, u16) = (pos % 8, pos / 8);
+        while col > 0 && row < 7 {
+            col -= 1;
+            row += 1;
+
+            let cell = col + row * 8;
+            let piece_on_cell = self.get_piece_on_cell(cell);
+            let is_empty = piece_on_cell.is_none();
+
+            if is_empty {
+                moves.push(generate_move(
+                    pos as u8, cell as u8, false, false, false, false,
+                ));
+            } else {
+                let is_diff_team = self.is_piece_white(piece_on_cell.unwrap()) != is_white;
+                if is_diff_team {
+                    moves.push(generate_move(
+                        pos as u8, cell as u8, false, false, true, false,
+                    ));
+                }
+            }
+        }
+
+        // right bottom diagonal
+        let (mut col, mut row): (u16, u16) = (pos % 8, pos / 8);
+        while col < 7 && row < 7 {
+            col += 1;
+            row += 1;
+
+            let cell = col + row * 8;
+            let piece_on_cell = self.get_piece_on_cell(cell);
+            let is_empty = piece_on_cell.is_none();
+
+            if is_empty {
+                moves.push(generate_move(
+                    pos as u8, cell as u8, false, false, false, false,
+                ));
+            } else {
+                let is_diff_team = self.is_piece_white(piece_on_cell.unwrap()) != is_white;
+                if is_diff_team {
+                    moves.push(generate_move(
+                        pos as u8, cell as u8, false, false, true, false,
+                    ));
+                }
+            }
+        }
+
+        moves
     }
     fn get_rook_legal_moves(&self, pos: u16) -> Vec<u32> {
         vec![]
