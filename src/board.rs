@@ -353,13 +353,127 @@ impl Board {
         moves
     }
     fn get_rook_legal_moves(&self, pos: u16) -> Vec<u32> {
-        vec![]
+        let mut moves: Vec<u32> = Vec::new();
+
+        let original_row = pos / 8;
+        let original_column = pos % 8;
+
+        let piece = self.get_piece_on_cell(pos).unwrap();
+        let team = self.is_piece_white(piece);
+
+        for row in original_row + 1..=7 {
+            let target = original_column + row * 8;
+            let piece_on_cell = self.get_piece_on_cell(target);
+            let is_capture = if let Some(p) = piece_on_cell {
+                if team == self.is_piece_white(p) {
+                    break;
+                }
+
+                true
+            } else {
+                false
+            };
+
+            moves.push(generate_move(
+                pos as u8,
+                target as u8,
+                false,
+                false,
+                is_capture,
+                false,
+            ));
+        }
+
+        if original_row != 0 {
+            for row in (0..=original_row - 1).rev() {
+                let target = original_column + row * 8;
+                let piece_on_cell = self.get_piece_on_cell(target);
+                let is_capture = if let Some(p) = piece_on_cell {
+                    if team == self.is_piece_white(p) {
+                        break;
+                    }
+
+                    true
+                } else {
+                    false
+                };
+
+                moves.push(generate_move(
+                    pos as u8,
+                    target as u8,
+                    false,
+                    false,
+                    is_capture,
+                    false,
+                ));
+            }
+        }
+
+        for column in original_column + 1..=7 {
+            let target = original_row * 8 + column;
+            let piece_on_cell = self.get_piece_on_cell(target);
+            let is_capture = if let Some(p) = piece_on_cell {
+                if team == self.is_piece_white(p) {
+                    break;
+                }
+
+                true
+            } else {
+                false
+            };
+
+            moves.push(generate_move(
+                pos as u8,
+                target as u8,
+                false,
+                false,
+                is_capture,
+                false,
+            ));
+        }
+
+        if original_column != 0 {
+            for column in (0..=original_column - 1).rev() {
+                let target = original_row * 8 + column;
+                let piece_on_cell = self.get_piece_on_cell(target);
+                let is_capture = if let Some(p) = piece_on_cell {
+                    if team == self.is_piece_white(p) {
+                        break;
+                    }
+
+                    true
+                } else {
+                    false
+                };
+
+                moves.push(generate_move(
+                    pos as u8,
+                    target as u8,
+                    false,
+                    false,
+                    is_capture,
+                    false,
+                ));
+            }
+        }
+
+        moves
     }
     fn get_queen_legal_moves(&self, pos: u16) -> Vec<u32> {
-        vec![]
+        let mut moves = self.get_bishop_legal_moves(pos);
+        let rook_moves = self.get_rook_legal_moves(pos);
+
+        for move_data in rook_moves {
+            moves.push(move_data);
+        }
+
+        moves
     }
     fn get_king_legal_moves(&self, pos: u16) -> Vec<u32> {
-        vec![]
+        let mut moves: Vec<u32> = Vec::new();
+        let neighbors: Vec<Vec<i8>> = vec![vec![7, 8, 9], vec![-1, 1], vec![-7, -8, -9]];
+
+        moves
     }
 
     fn is_piece_white(&self, piece: Piece) -> bool {
