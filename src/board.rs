@@ -169,7 +169,77 @@ impl Board {
         moves
     }
     fn get_knight_legal_moves(&self, pos: u16) -> Vec<u32> {
-        vec![]
+        let mut moves: Vec<u32> = Vec::new();
+        let mut possible_targets: Vec<u16> = Vec::new();
+
+        let piece = self.get_piece_on_cell(pos).unwrap();
+        let team = self.is_piece_white(piece);
+
+        let (col, row): (u16, u16) = (pos % 8, pos / 8);
+
+        if col > 0 {
+            if row > 1 {
+                possible_targets.push(pos - 17);
+            }
+
+            if row < 6 {
+                possible_targets.push(pos + 15);
+            }
+        }
+
+        if col < 7 {
+            if row > 1 {
+                possible_targets.push(pos - 15);
+            }
+
+            if row < 6 {
+                possible_targets.push(pos + 17);
+            }
+        }
+
+        if col > 1 {
+            if row > 0 {
+                possible_targets.push(pos - 10);
+            }
+
+            if row < 7 {
+                possible_targets.push(pos + 6);
+            }
+        }
+
+        if col < 6 {
+            if row > 0 {
+                possible_targets.push(pos - 6);
+            }
+
+            if row < 7 {
+                possible_targets.push(pos + 10);
+            }
+        }
+
+        for target in possible_targets {
+            let piece_on_target = self.get_piece_on_cell(target);
+            let is_capture = if let Some(p) = piece_on_target {
+                if team == self.is_piece_white(p) {
+                    continue;
+                }
+
+                true
+            } else {
+                false
+            };
+
+            moves.push(generate_move(
+                pos as u8,
+                target as u8,
+                false,
+                false,
+                is_capture,
+                false,
+            ));
+        }
+
+        moves
     }
     fn get_bishop_legal_moves(&self, pos: u16) -> Vec<u32> {
         let mut moves: Vec<u32> = Vec::new();
@@ -192,11 +262,13 @@ impl Board {
                 ));
             } else {
                 let is_diff_team = self.is_piece_white(piece_on_cell.unwrap()) != is_white;
-                if is_diff_team {
-                    moves.push(generate_move(
-                        pos as u8, cell as u8, false, false, true, false,
-                    ));
+                if !is_diff_team {
+                    break;
                 }
+
+                moves.push(generate_move(
+                    pos as u8, cell as u8, false, false, true, false,
+                ));
             }
         }
 
@@ -216,11 +288,13 @@ impl Board {
                 ));
             } else {
                 let is_diff_team = self.is_piece_white(piece_on_cell.unwrap()) != is_white;
-                if is_diff_team {
-                    moves.push(generate_move(
-                        pos as u8, cell as u8, false, false, true, false,
-                    ));
+                if !is_diff_team {
+                    break;
                 }
+
+                moves.push(generate_move(
+                    pos as u8, cell as u8, false, false, true, false,
+                ));
             }
         }
 
@@ -240,11 +314,13 @@ impl Board {
                 ));
             } else {
                 let is_diff_team = self.is_piece_white(piece_on_cell.unwrap()) != is_white;
-                if is_diff_team {
-                    moves.push(generate_move(
-                        pos as u8, cell as u8, false, false, true, false,
-                    ));
+                if !is_diff_team {
+                    break;
                 }
+
+                moves.push(generate_move(
+                    pos as u8, cell as u8, false, false, true, false,
+                ));
             }
         }
 
@@ -264,11 +340,13 @@ impl Board {
                 ));
             } else {
                 let is_diff_team = self.is_piece_white(piece_on_cell.unwrap()) != is_white;
-                if is_diff_team {
-                    moves.push(generate_move(
-                        pos as u8, cell as u8, false, false, true, false,
-                    ));
+                if !is_diff_team {
+                    break;
                 }
+
+                moves.push(generate_move(
+                    pos as u8, cell as u8, false, false, true, false,
+                ));
             }
         }
 
