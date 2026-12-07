@@ -473,6 +473,44 @@ impl Board {
         let mut moves: Vec<u32> = Vec::new();
         let neighbors: Vec<Vec<i8>> = vec![vec![7, 8, 9], vec![-1, 1], vec![-7, -8, -9]];
 
+        let piece = self.get_piece_on_cell(pos).unwrap();
+        let team = self.is_piece_white(piece);
+
+        let row = pos / 8;
+
+        for relative_row in 0..3 {
+            let supposed_row = ((row + 1) as i8 - relative_row).max(0) as u16;
+
+            for offset in neighbors[relative_row as usize].clone() {
+                let target = (pos as i8 + offset) as u16;
+                let target_row = target / 8;
+
+                if target_row != supposed_row {
+                    continue;
+                }
+
+                let piece_on_target = self.get_piece_on_cell(target);
+                let is_capture = if let Some(p) = piece_on_target {
+                    if team == self.is_piece_white(p) {
+                        continue;
+                    }
+
+                    true
+                } else {
+                    false
+                };
+
+                moves.push(generate_move(
+                    pos as u8,
+                    target as u8,
+                    false,
+                    false,
+                    is_capture,
+                    false,
+                ));
+            }
+        }
+
         moves
     }
 
