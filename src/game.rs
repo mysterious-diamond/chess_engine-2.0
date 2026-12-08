@@ -95,12 +95,9 @@ impl Game {
             let board = &self.board;
 
             let piece = board.get_piece_on_cell(i);
-            if piece.is_none() {
-                continue;
+            if let Some(p) = piece {
+                draw_texture(&self.get_piece_texture(p), x, y, WHITE);
             }
-
-            let piece = piece.unwrap();
-            draw_texture(&self.get_piece_texture(piece), x, y, WHITE);
         }
     }
     fn render_legal_moves(&self) {
@@ -129,6 +126,17 @@ impl Game {
 
             draw_rectangle(x, y, CELL_SIZE, CELL_SIZE, color);
         }
+    }
+    fn draw_selected_piece(&self) {
+        let (x, y) = mouse_position();
+
+        let selected_piece = self.game_flags.selected_piece.unwrap();
+        draw_texture(
+            &self.get_piece_texture(selected_piece),
+            x - CELL_SIZE / 2.0,
+            y - CELL_SIZE / 2.0,
+            WHITE,
+        );
     }
 
     fn get_piece_texture(&self, piece: Piece) -> Texture2D {
@@ -203,12 +211,6 @@ impl Game {
         let (origin, target, _, _, _, _) = decode_move_data(move_data);
         self.board.toggle_piece_on_cell(piece, origin as u16);
         self.board.toggle_piece_on_cell(piece, target as u16);
-    }
-    fn draw_selected_piece(&self) {
-        let (x, y) = mouse_position();
-
-        let selected_piece = self.game_flags.selected_piece.unwrap();
-        draw_texture(&self.get_piece_texture(selected_piece), x, y, WHITE);
     }
 }
 
