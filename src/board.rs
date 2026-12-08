@@ -78,6 +78,17 @@ impl Board {
             Piece::BlackKing => self.bk ^= 1u64 << cell,
         }
     }
+    pub fn is_piece_white(&self, piece: Piece) -> bool {
+        matches!(
+            piece,
+            Piece::WhitePawn
+                | Piece::WhiteKnight
+                | Piece::WhiteBishop
+                | Piece::WhiteRook
+                | Piece::WhiteQueen
+                | Piece::WhiteKing
+        )
+    }
 
     pub fn get_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
         match piece {
@@ -512,17 +523,5 @@ impl Board {
         }
 
         moves
-    }
-
-    fn is_piece_white(&self, piece: Piece) -> bool {
-        matches!(
-            piece,
-            Piece::WhitePawn
-                | Piece::WhiteKnight
-                | Piece::WhiteBishop
-                | Piece::WhiteRook
-                | Piece::WhiteQueen
-                | Piece::WhiteKing
-        )
     }
 }

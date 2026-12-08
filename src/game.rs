@@ -37,6 +37,7 @@ pub struct Textures {
 #[derive(Clone)]
 pub struct GameFlags {
     pub is_placing: bool,
+    pub is_white_turn: bool,
     pub selected_piece: Option<Piece>,
     pub selected_legal_moves: Option<Vec<u32>>,
     pub selected_cell: u16,
@@ -159,6 +160,8 @@ impl Game {
             let selected_piece = game_flags.selected_piece.unwrap();
             let selected_legal_moves = game_flags.selected_legal_moves.clone().unwrap();
 
+            let mut moved = false;
+
             for move_data in selected_legal_moves {
                 let (_, target, _, _, _, _) = decode_move_data(move_data);
                 if target as u16 != cell {
@@ -170,7 +173,12 @@ impl Game {
                 }
 
                 self.move_piece(selected_piece, move_data);
+                moved = true;
                 break;
+            }
+
+            if moved {
+                game_flags.is_white_turn = !game_flags.is_white_turn;
             }
 
             game_flags.is_placing = false;
@@ -178,6 +186,10 @@ impl Game {
             game_flags.selected_legal_moves = None;
             self.game_flags = game_flags;
         } else if let Some(val) = piece {
+            if self.board.is_piece_white(val) != game_flags.is_white_turn {
+                return;
+            }
+
             game_flags.is_placing = true;
             game_flags.selected_piece = Some(val);
 
@@ -223,6 +235,7 @@ impl GameFlags {
     pub fn new() -> GameFlags {
         GameFlags {
             is_placing: false,
+            is_white_turn: true,
             selected_piece: None,
             selected_legal_moves: None,
             selected_cell: 0,
