@@ -4,11 +4,11 @@ use macroquad::{
     window::{clear_background, next_frame},
 };
 
-use crate::ui::{Game, chess_window};
+use crate::game::{Game, chess_window};
 
 mod board;
 mod engine;
-mod ui;
+mod game;
 
 #[macroquad::main(chess_window)]
 async fn main() {

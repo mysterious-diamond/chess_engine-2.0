@@ -110,7 +110,7 @@ impl Game {
 
             let x = (target % 8) as f32 * CELL_SIZE + CELL_SIZE / 2.0;
             let y = (7 - target / 8) as f32 * CELL_SIZE + CELL_SIZE / 2.0;
-            draw_circle(x, y, CELL_SIZE / 2.0 - 10.0, Color::new(0.0, 0.0, 0.0, 0.3));
+            draw_circle(x, y, CELL_SIZE / 2.0 - 15.0, Color::new(0.0, 0.0, 0.0, 0.3));
         }
     }
     fn draw_board(&self) {
@@ -165,6 +165,10 @@ impl Game {
                     continue;
                 }
 
+                if let Some(p) = self.board.get_piece_on_cell(cell) {
+                    self.board.toggle_piece_on_cell(p, cell);
+                }
+
                 self.move_piece(selected_piece, move_data);
                 break;
             }
@@ -176,17 +180,10 @@ impl Game {
         } else if let Some(val) = piece {
             game_flags.is_placing = true;
             game_flags.selected_piece = Some(val);
+
             game_flags.selected_legal_moves = Some(self.board.get_legal_moves_of_piece(val, cell));
             game_flags.selected_cell = cell;
 
-            println!(
-                "{}",
-                game_flags
-                    .selected_legal_moves
-                    .as_ref()
-                    .expect("i guess")
-                    .len()
-            );
             self.game_flags = game_flags;
         }
     }

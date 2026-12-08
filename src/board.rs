@@ -1,4 +1,4 @@
-use crate::{engine::generate_move, ui::Piece};
+use crate::{engine::generate_move, game::Piece};
 
 pub struct Board {
     pub wp: u64,
