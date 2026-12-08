@@ -156,61 +156,63 @@ impl Game {
         }
     }
     fn handle_placement(&mut self) {
-        let mut game_flags = self.game_flags.clone();
         let (x, y) = mouse_position();
-        let (x, y) = (x, HEIGHT - y);
+        let y = HEIGHT - y;
 
-        let (column, row) = ((x / CELL_SIZE) as u16, (y / CELL_SIZE) as u16);
-        let cell = column + row * 8;
+        let cell = (x / CELL_SIZE) as u16 + (y / CELL_SIZE) as u16 * 8;
         let piece = self.board.get_piece_on_cell(cell);
 
-        if game_flags.is_placing {
-            let selected_piece = game_flags.selected_piece.unwrap();
-            let selected_legal_moves = game_flags.selected_legal_moves.clone().unwrap();
-
-            let mut moved = false;
-
-            for move_data in selected_legal_moves {
-                let (_, target, _, _, _, _) = decode_move_data(move_data);
-                if target as u16 != cell {
-                    continue;
-                }
-
-                if let Some(p) = self.board.get_piece_on_cell(cell) {
-                    self.board.toggle_piece_on_cell(p, cell);
-                }
-
-                self.move_piece(selected_piece, move_data);
-                moved = true;
-                break;
-            }
-
-            if moved {
-                game_flags.is_white_turn = !game_flags.is_white_turn;
-            }
-
-            game_flags.is_placing = false;
-            game_flags.selected_piece = None;
-            game_flags.selected_legal_moves = None;
-            self.game_flags = game_flags;
+        if self.game_flags.is_placing {
+            self.place_piece(cell);
         } else if let Some(val) = piece {
-            if self.board.is_piece_white(val) != game_flags.is_white_turn {
+            if self.board.is_piece_white(val) != self.game_flags.is_white_turn {
                 return;
             }
 
-            game_flags.is_placing = true;
-            game_flags.selected_piece = Some(val);
-
-            game_flags.selected_legal_moves = Some(self.board.get_legal_moves_of_piece(val, cell));
-            game_flags.selected_cell = cell;
-
-            self.game_flags = game_flags;
+            let legal_moves = self.board.get_legal_moves_of_piece(val, cell);
+            self.game_flags.change_flags(
+                Some(true),
+                None,
+                Some(Some(val)),
+                Some(Some(legal_moves)),
+                Some(cell),
+            );
         }
     }
     fn move_piece(&mut self, piece: Piece, move_data: u32) {
         let (origin, target, _, _, _, _) = decode_move_data(move_data);
         self.board.toggle_piece_on_cell(piece, origin as u16);
         self.board.toggle_piece_on_cell(piece, target as u16);
+    }
+    fn place_piece(&mut self, cell: u16) {
+        let selected_piece = self.game_flags.selected_piece.unwrap();
+        let selected_legal_moves = self.game_flags.selected_legal_moves.clone().unwrap();
+
+        let mut moved = false;
+
+        for move_data in selected_legal_moves {
+            let (_, target, _, _, _, _) = decode_move_data(move_data);
+            if target as u16 != cell {
+                continue;
+            }
+
+            if let Some(p) = self.board.get_piece_on_cell(cell) {
+                self.board.toggle_piece_on_cell(p, cell);
+            }
+
+            self.move_piece(selected_piece, move_data);
+            moved = true;
+            break;
+        }
+
+        let is_white_turn = if moved {
+            Some(!self.game_flags.is_white_turn)
+        } else {
+            None
+        };
+
+        self.game_flags
+            .change_flags(Some(false), is_white_turn, Some(None), Some(None), Some(0));
     }
 }
 
@@ -241,6 +243,34 @@ impl GameFlags {
             selected_piece: None,
             selected_legal_moves: None,
             selected_cell: 0,
+        }
+    }
+    pub fn change_flags(
+        &mut self,
+        is_placing: Option<bool>,
+        is_white_turn: Option<bool>,
+        selected_piece: Option<Option<Piece>>,
+        selected_legal_moves: Option<Option<Vec<u32>>>,
+        selected_cell: Option<u16>,
+    ) {
+        if let Some(val) = is_placing {
+            self.is_placing = val;
+        }
+
+        if let Some(val) = is_white_turn {
+            self.is_white_turn = val;
+        }
+
+        if let Some(val) = selected_piece {
+            self.selected_piece = val;
+        }
+
+        if let Some(val) = selected_legal_moves {
+            self.selected_legal_moves = val;
+        }
+
+        if let Some(val) = selected_cell {
+            self.selected_cell = val;
         }
     }
 }
