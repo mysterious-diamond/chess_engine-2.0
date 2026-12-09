@@ -37,13 +37,14 @@ pub struct Textures {
 #[derive(Clone)]
 pub struct GameFlags {
     pub is_placing: bool,
+    pub is_in_check: bool,
     pub is_white_turn: bool,
     pub selected_piece: Option<Piece>,
     pub selected_legal_moves: Option<Vec<u32>>,
     pub selected_cell: u16,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Piece {
     WhitePawn,
     WhiteKnight,
@@ -173,12 +174,14 @@ impl Game {
             self.game_flags.change_flags(
                 Some(true),
                 None,
+                None,
                 Some(Some(val)),
                 Some(Some(legal_moves)),
                 Some(cell),
             );
         }
     }
+
     fn move_piece(&mut self, piece: Piece, move_data: u32) {
         let (origin, target, _, _, _, _) = decode_move_data(move_data);
         self.board.toggle_piece_on_cell(piece, origin as u16);
@@ -211,8 +214,44 @@ impl Game {
             None
         };
 
-        self.game_flags
-            .change_flags(Some(false), is_white_turn, Some(None), Some(None), Some(0));
+        self.game_flags.change_flags(
+            Some(false),
+            Some(self.is_in_check()),
+            is_white_turn,
+            Some(None),
+            Some(None),
+            Some(0),
+        );
+    }
+
+    fn is_in_check(&self) -> bool {
+        println!("{}", self.game_flags.is_white_turn);
+        let mut king_cell: u16 = 0;
+        for i in 0u16..64 {
+            let piece = self.board.get_piece_on_cell(i);
+            if let Some(p) = piece
+                && (!self.game_flags.is_white_turn && p == Piece::WhiteKing
+                    || self.game_flags.is_white_turn && p == Piece::BlackKing)
+            {
+                king_cell = i;
+            }
+        }
+
+        for i in 0u16..64 {
+            let piece = self.board.get_piece_on_cell(i);
+
+            if let Some(p) = piece {
+                let moves = self.board.get_legal_moves_of_piece(p, i);
+                for move_data in moves {
+                    let (_, target, _, _, _, _) = decode_move_data(move_data);
+                    if target as u16 == king_cell {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        false
     }
 }
 
@@ -239,6 +278,7 @@ impl GameFlags {
     pub fn new() -> GameFlags {
         GameFlags {
             is_placing: false,
+            is_in_check: false,
             is_white_turn: true,
             selected_piece: None,
             selected_legal_moves: None,
@@ -248,6 +288,7 @@ impl GameFlags {
     pub fn change_flags(
         &mut self,
         is_placing: Option<bool>,
+        is_in_check: Option<bool>,
         is_white_turn: Option<bool>,
         selected_piece: Option<Option<Piece>>,
         selected_legal_moves: Option<Option<Vec<u32>>>,
@@ -255,6 +296,10 @@ impl GameFlags {
     ) {
         if let Some(val) = is_placing {
             self.is_placing = val;
+        }
+
+        if let Some(val) = is_in_check {
+            self.is_in_check = val;
         }
 
         if let Some(val) = is_white_turn {
