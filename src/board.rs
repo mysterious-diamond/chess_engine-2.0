@@ -34,6 +34,8 @@ impl Board {
     }
 
     pub fn get_piece_on_cell(&self, cell: u16) -> Option<Piece> {
+        let cell = cell as u64;
+
         if self.wp & (1u64 << cell) != 0 {
             Some(Piece::WhitePawn)
         } else if self.wn & (1u64 << cell) != 0 {
@@ -494,8 +496,11 @@ impl Board {
 
             for offset in neighbors[relative_row as usize].clone() {
                 let target = (pos as i8 + offset) as u16;
-                let target_row = target / 8;
+                if target > 63 {
+                    continue;
+                }
 
+                let target_row = target / 8;
                 if target_row != supposed_row {
                     continue;
                 }
