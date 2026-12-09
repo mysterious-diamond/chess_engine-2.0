@@ -91,6 +91,18 @@ impl Board {
                 | Piece::WhiteKing
         )
     }
+    pub fn get_king_cell(&self, is_white: bool) -> u16 {
+        for i in 0u16..64 {
+            let piece = self.get_piece_on_cell(i);
+            if let Some(p) = piece
+                && (is_white && p == Piece::WhiteKing || !is_white && p == Piece::BlackKing)
+            {
+                return i;
+            }
+        }
+
+        0
+    }
 
     pub fn get_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
         match piece {

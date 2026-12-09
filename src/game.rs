@@ -1,8 +1,8 @@
 use macroquad::{
-    color::{Color, WHITE},
+    color::{Color, RED, WHITE},
     input::{MouseButton, is_mouse_button_pressed, mouse_position},
     miniquad,
-    shapes::{draw_circle, draw_rectangle},
+    shapes::{draw_circle, draw_rectangle, draw_rectangle_lines},
     texture::{Texture2D, draw_texture},
     window::Conf,
 };
@@ -98,6 +98,11 @@ impl Game {
             let piece = board.get_piece_on_cell(i);
             if let Some(p) = piece {
                 draw_texture(&self.get_piece_texture(p), x, y, WHITE);
+
+                let king_cell = self.board.get_king_cell(self.game_flags.is_white_turn);
+                if self.game_flags.is_in_check && king_cell == i {
+                    draw_rectangle_lines(x, y, CELL_SIZE, CELL_SIZE, 15.0, RED);
+                }
             }
         }
     }
@@ -109,7 +114,7 @@ impl Game {
 
             let x = (target % 8) as f32 * CELL_SIZE + CELL_SIZE / 2.0;
             let y = (7 - target / 8) as f32 * CELL_SIZE + CELL_SIZE / 2.0;
-            draw_circle(x, y, CELL_SIZE / 2.0 - 15.0, Color::new(0.0, 0.0, 0.0, 0.3));
+            draw_circle(x, y, CELL_SIZE / 2.0 - 20.0, Color::new(0.0, 0.0, 0.0, 0.3));
         }
     }
     fn draw_board(&self) {
@@ -225,20 +230,9 @@ impl Game {
     }
 
     fn is_in_check(&self) -> bool {
-        println!("{}", self.game_flags.is_white_turn);
-        let mut king_cell: u16 = 0;
         for i in 0u16..64 {
             let piece = self.board.get_piece_on_cell(i);
-            if let Some(p) = piece
-                && (!self.game_flags.is_white_turn && p == Piece::WhiteKing
-                    || self.game_flags.is_white_turn && p == Piece::BlackKing)
-            {
-                king_cell = i;
-            }
-        }
-
-        for i in 0u16..64 {
-            let piece = self.board.get_piece_on_cell(i);
+            let king_cell = self.board.get_king_cell(!self.game_flags.is_white_turn);
 
             if let Some(p) = piece {
                 let moves = self.board.get_legal_moves_of_piece(p, i);
