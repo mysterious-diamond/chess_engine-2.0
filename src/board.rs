@@ -109,11 +109,21 @@ impl Board {
         let dir: i8 = if is_white { 1 } else { -1 };
         let promotion_row = if is_white { 7 } else { 0 };
 
-        let target = (pos as i8 + 8 * dir) as u16;
+        let offsets = vec![8 * dir, 16 * dir];
+        for offset in offsets {
+            let target = (pos as i8 + offset) as u16;
+            let is_empty = self.get_piece_on_cell(target).is_none();
 
-        // forward path
-        if self.get_piece_on_cell(target).is_none() {
+            if !is_empty {
+                break;
+            }
+            let is_moved = (pos / 8) != if is_white { 1 } else { 6 };
             let is_promote = (target / 8) == promotion_row;
+
+            if offset.abs() == 16 && is_moved {
+                continue;
+            }
+
             moves.push(generate_move(
                 pos as u8,
                 target as u8,
@@ -122,61 +132,30 @@ impl Board {
                 false,
                 false,
             ));
+        }
 
-            let target: u16 = (target as i8 + 8 * dir) as u16;
-            let is_empty = self.get_piece_on_cell(target).is_none();
-            let is_moved = (pos / 8) != if is_white { 1 } else { 6 };
+        // diags
+        let offsets = vec![7 * dir, 9 * dir];
 
-            if !is_promote && is_empty && !is_moved {
-                let is_promote = (target / 8) == promotion_row;
+        for offset in offsets {
+            let target = (pos as i8 + offset) as u16;
+
+            let piece_on_target = self.get_piece_on_cell(target);
+            let is_enemy_on_target = !piece_on_target.is_none()
+                && self.is_piece_white(piece_on_target.unwrap()) != is_white;
+
+            if target / 8 != pos / 8 && is_enemy_on_target {
+                let is_promote = target / 8 == promotion_row;
 
                 moves.push(generate_move(
                     pos as u8,
                     target as u8,
                     false,
                     is_promote,
-                    false,
+                    true,
                     false,
                 ));
             }
-        }
-
-        // diag - 1
-        let target = (pos as i8 + 7 * dir) as u16;
-        let piece_on_target = self.get_piece_on_cell(target);
-        let is_enemy_on_target =
-            !piece_on_target.is_none() && self.is_piece_white(piece_on_target.unwrap()) != is_white;
-
-        if target / 8 == pos / 8 && is_enemy_on_target {
-            let is_promote = target / 8 == promotion_row;
-
-            moves.push(generate_move(
-                pos as u8,
-                target as u8,
-                false,
-                is_promote,
-                true,
-                false,
-            ));
-        }
-
-        // diag - 2
-        let target = (pos as i8 + 9 * dir) as u16;
-        let piece_on_target = self.get_piece_on_cell(target);
-        let is_enemy_on_target =
-            !piece_on_target.is_none() && self.is_piece_white(piece_on_target.unwrap()) != is_white;
-
-        if target / 8 == pos / 8 && is_enemy_on_target {
-            let is_promote = target / 8 == promotion_row;
-
-            moves.push(generate_move(
-                pos as u8,
-                target as u8,
-                false,
-                is_promote,
-                true,
-                false,
-            ));
         }
 
         moves
