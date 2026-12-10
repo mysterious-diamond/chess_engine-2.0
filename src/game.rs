@@ -175,7 +175,7 @@ impl Game {
                 return;
             }
 
-            let legal_moves = self.board.get_legal_moves_of_piece(val, cell);
+            let legal_moves = self.board.get_strictly_legal_moves_of_piece(val, cell);
             self.game_flags.change_flags(
                 Some(true),
                 None,
@@ -187,11 +187,6 @@ impl Game {
         }
     }
 
-    fn move_piece(&mut self, piece: Piece, move_data: u32) {
-        let (origin, target, _, _, _, _) = decode_move_data(move_data);
-        self.board.toggle_piece_on_cell(piece, origin as u16);
-        self.board.toggle_piece_on_cell(piece, target as u16);
-    }
     fn place_piece(&mut self, cell: u16) {
         let selected_piece = self.game_flags.selected_piece.unwrap();
         let selected_legal_moves = self.game_flags.selected_legal_moves.clone().unwrap();
@@ -204,48 +199,25 @@ impl Game {
                 continue;
             }
 
-            if let Some(p) = self.board.get_piece_on_cell(cell) {
-                self.board.toggle_piece_on_cell(p, cell);
-            }
-
-            self.move_piece(selected_piece, move_data);
+            self.board.move_piece(selected_piece, move_data);
             moved = true;
             break;
         }
 
         let is_white_turn = if moved {
-            Some(!self.game_flags.is_white_turn)
+            !self.game_flags.is_white_turn
         } else {
-            None
+            self.game_flags.is_white_turn
         };
 
         self.game_flags.change_flags(
             Some(false),
-            Some(self.is_in_check()),
-            is_white_turn,
+            Some(self.board.is_in_check(is_white_turn)),
+            Some(is_white_turn),
             Some(None),
             Some(None),
             Some(0),
         );
-    }
-
-    fn is_in_check(&self) -> bool {
-        for i in 0u16..64 {
-            let piece = self.board.get_piece_on_cell(i);
-            let king_cell = self.board.get_king_cell(!self.game_flags.is_white_turn);
-
-            if let Some(p) = piece {
-                let moves = self.board.get_legal_moves_of_piece(p, i);
-                for move_data in moves {
-                    let (_, target, _, _, _, _) = decode_move_data(move_data);
-                    if target as u16 == king_cell {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        false
     }
 }
 

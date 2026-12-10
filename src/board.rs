@@ -1,5 +1,9 @@
-use crate::{engine::generate_move, game::Piece};
+use crate::{
+    engine::{decode_move_data, generate_move},
+    game::Piece,
+};
 
+#[derive(Clone, Copy)]
 pub struct Board {
     pub wp: u64,
     pub wn: u64,
@@ -64,6 +68,19 @@ impl Board {
             None
         }
     }
+    pub fn move_piece(&mut self, piece: Piece, move_data: u32) {
+        let (origin, target, _, _, is_capture, _) = decode_move_data(move_data);
+
+        if is_capture {
+            self.toggle_piece_on_cell(
+                self.get_piece_on_cell(target as u16).unwrap(),
+                target as u16,
+            );
+        }
+
+        self.toggle_piece_on_cell(piece, origin as u16);
+        self.toggle_piece_on_cell(piece, target as u16);
+    }
     pub fn toggle_piece_on_cell(&mut self, piece: Piece, cell: u16) {
         match piece {
             Piece::WhitePawn => self.wp ^= 1u64 << cell,
@@ -103,8 +120,42 @@ impl Board {
 
         0
     }
+    pub fn is_in_check(&self, is_white: bool) -> bool {
+        for i in 0u16..64 {
+            let piece = self.get_piece_on_cell(i);
+            let king_cell = self.get_king_cell(is_white);
 
-    pub fn get_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
+            if let Some(p) = piece {
+                let moves = self.get_legal_moves_of_piece(p, i);
+                for move_data in moves {
+                    let (_, target, _, _, _, _) = decode_move_data(move_data);
+                    if target as u16 == king_cell {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        false
+    }
+
+    pub fn get_strictly_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
+        let moves = self.get_legal_moves_of_piece(piece, pos);
+        let mut new_moves: Vec<u32> = Vec::new();
+
+        let mut test_board = *self;
+        for move_data in moves {
+            test_board.move_piece(piece, move_data);
+
+            if !test_board.is_in_check(test_board.is_piece_white(piece)) {
+                new_moves.push(move_data);
+            }
+        }
+
+        new_moves
+    }
+
+    fn get_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
         match piece {
             Piece::WhitePawn | Piece::BlackPawn => self.get_pawn_legal_moves(pos),
             Piece::WhiteKnight | Piece::BlackKnight => self.get_knight_legal_moves(pos),
