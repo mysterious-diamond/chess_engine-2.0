@@ -324,6 +324,8 @@ impl Board {
                 moves.push(generate_move(
                     pos as u8, cell as u8, false, false, true, false,
                 ));
+
+                break;
             }
         }
 
@@ -350,6 +352,8 @@ impl Board {
                 moves.push(generate_move(
                     pos as u8, cell as u8, false, false, true, false,
                 ));
+
+                break;
             }
         }
 
@@ -376,6 +380,8 @@ impl Board {
                 moves.push(generate_move(
                     pos as u8, cell as u8, false, false, true, false,
                 ));
+
+                break;
             }
         }
 
@@ -402,6 +408,8 @@ impl Board {
                 moves.push(generate_move(
                     pos as u8, cell as u8, false, false, true, false,
                 ));
+
+                break;
             }
         }
 
@@ -437,6 +445,10 @@ impl Board {
                 is_capture,
                 false,
             ));
+
+            if is_capture {
+                break;
+            }
         }
 
         if original_row != 0 {
@@ -461,6 +473,10 @@ impl Board {
                     is_capture,
                     false,
                 ));
+
+                if is_capture {
+                    break;
+                }
             }
         }
 
@@ -485,6 +501,10 @@ impl Board {
                 is_capture,
                 false,
             ));
+
+            if is_capture {
+                break;
+            }
         }
 
         if original_column != 0 {
@@ -509,6 +529,10 @@ impl Board {
                     is_capture,
                     false,
                 ));
+
+                if is_capture {
+                    break;
+                }
             }
         }
 

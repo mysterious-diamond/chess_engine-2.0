@@ -79,6 +79,7 @@ impl Game {
         if self.game_flags.is_placing {
             self.render_legal_moves();
         }
+
         self.render_pieces();
     }
 
@@ -86,7 +87,6 @@ impl Game {
         for i in 0..64 {
             // If piece on this cell is being placed, draw it on the camera pos instead
             if self.game_flags.is_placing && i == self.game_flags.selected_cell {
-                self.draw_selected_piece();
                 continue;
             }
 
@@ -105,6 +105,8 @@ impl Game {
                 }
             }
         }
+
+        self.draw_selected_piece();
     }
     fn render_legal_moves(&self) {
         let legal_moves = self.game_flags.selected_legal_moves.clone().unwrap();
