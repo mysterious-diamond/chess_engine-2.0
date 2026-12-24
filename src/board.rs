@@ -1,3 +1,7 @@
+// TODO :
+// 1. add castling
+// 2. add en passant
+
 use crate::{
     engine::{decode_move_data, generate_move},
     game::Piece,
