@@ -562,7 +562,7 @@ impl Board {
         let neighbors: Vec<Vec<i8>> = vec![vec![7, 8, 9], vec![-1, 1], vec![-7, -8, -9]];
 
         let piece = self.get_piece_on_cell(pos).unwrap();
-        let team = self.is_piece_white(piece);
+        let is_team_white = self.is_piece_white(piece);
 
         let row = pos / 8;
 
@@ -582,7 +582,7 @@ impl Board {
 
                 let piece_on_target = self.get_piece_on_cell(target);
                 let is_capture = if let Some(p) = piece_on_target {
-                    if team == self.is_piece_white(p) {
+                    if is_team_white == self.is_piece_white(p) {
                         continue;
                     }
 
@@ -604,10 +604,10 @@ impl Board {
 
         let (ws_castle, wl_castle, bs_castle, bl_castle) = decode_castle_flags(castle_flags);
         let flags = [ws_castle, wl_castle, bs_castle, bl_castle];
-        let numbers: Vec<(u16, u16, u8)> = vec![(4, 7, 6), (4, 0, 2), (60, 63, 62), (56, 60, 58)];
+        let numbers: Vec<(u16, u16, u8)> = vec![(4, 7, 6), (4, 0, 2), (60, 63, 62), (60, 56, 58)];
 
         for i in 0..flags.len() {
-            if !flags[i] {
+            if !flags[i] || (is_team_white && i >= 2) || (!is_team_white && i <= 1) {
                 continue;
             }
 
@@ -628,12 +628,14 @@ impl Board {
             let mut is_path_clear = true;
             for j in (min + 1)..=(max - 1) {
                 if !self.get_piece_on_cell(j).is_none() {
+                    println!("path aint clear bud");
                     is_path_clear = false;
                     break;
                 }
             }
 
             if is_rook_there && is_path_clear {
+                println!("path is clear bud");
                 moves.push(generate_move(
                     queen_cell as u8,
                     numbers[i].2,
