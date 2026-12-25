@@ -40,10 +40,10 @@ pub struct Textures {
 #[derive(Clone)]
 pub struct GameFlags {
     pub is_placing: bool,
-    pub is_en_passant_available: bool,
     pub is_in_check: bool,
     pub is_white_turn: bool,
     pub castle_flags: u8,
+    pub pawn_moved_2_steps: Option<u16>,
     pub selected_piece: Option<Piece>,
     pub selected_legal_moves: Option<Vec<u32>>,
     pub selected_cell: u16,
@@ -188,6 +188,7 @@ impl Game {
                 val,
                 cell,
                 self.game_flags.castle_flags,
+                self.game_flags.pawn_moved_2_steps,
             );
             self.game_flags.change_flags(
                 Some(true),
@@ -211,7 +212,7 @@ impl Game {
         let mut enable_en_passant = false;
 
         for move_data in selected_legal_moves {
-            let (origin, target, is_castle, _, _, _) = decode_move_data(move_data);
+            let (origin, target, _, _, _, _) = decode_move_data(move_data);
             if target as u16 != cell {
                 continue;
             }
@@ -224,23 +225,6 @@ impl Game {
 
             if is_pawn && is_moved_2_rows_front {
                 enable_en_passant = true;
-            }
-
-            if is_castle {
-                let first_pos = target - 2;
-                let second_pos = target + 1;
-
-                let mut rook = self.board.get_piece_on_cell(first_pos as u16);
-                if let Some(p) = rook {
-                    self.board.toggle_piece_on_cell(p, first_pos as u16);
-                    self.board.toggle_piece_on_cell(p, second_pos as u16);
-                } else {
-                    rook = self.board.get_piece_on_cell(second_pos as u16);
-                    self.board
-                        .toggle_piece_on_cell(rook.unwrap(), second_pos as u16);
-                    self.board
-                        .toggle_piece_on_cell(rook.unwrap(), first_pos as u16 + 1);
-                }
             }
 
             break;
@@ -288,13 +272,21 @@ impl Game {
         }
 
         let castle_flags = encode_castle_flags(ws_castle, wl_castle, bs_castle, bl_castle);
+        let pawn_moved_2_steps = if enable_en_passant {
+            Some(selected_cell)
+        } else {
+            None
+        };
 
         self.game_flags.change_flags(
             Some(false),
-            Some(enable_en_passant),
-            Some(self.board.is_in_check(is_white_turn, castle_flags)),
+            Some(
+                self.board
+                    .is_in_check(is_white_turn, castle_flags, pawn_moved_2_steps),
+            ),
             Some(is_white_turn),
             Some(castle_flags),
+            Some(pawn_moved_2_steps),
             Some(None),
             Some(None),
             Some(0),
@@ -325,10 +317,10 @@ impl GameFlags {
     pub fn new() -> GameFlags {
         GameFlags {
             is_placing: false,
-            is_en_passant_available: false,
             is_in_check: false,
             is_white_turn: true,
             castle_flags: encode_castle_flags(true, true, true, true),
+            pawn_moved_2_steps: None,
             selected_piece: None,
             selected_legal_moves: None,
             selected_cell: 0,
@@ -337,20 +329,16 @@ impl GameFlags {
     pub fn change_flags(
         &mut self,
         is_placing: Option<bool>,
-        is_en_passant_available: Option<bool>,
         is_in_check: Option<bool>,
         is_white_turn: Option<bool>,
         castle_flags: Option<u8>,
+        pawn_moved_2_steps: Option<Option<u16>>,
         selected_piece: Option<Option<Piece>>,
         selected_legal_moves: Option<Option<Vec<u32>>>,
         selected_cell: Option<u16>,
     ) {
         if let Some(val) = is_placing {
             self.is_placing = val;
-        }
-
-        if let Some(val) = is_en_passant_available {
-            self.is_en_passant_available = val;
         }
 
         if let Some(val) = is_in_check {
@@ -363,6 +351,10 @@ impl GameFlags {
 
         if let Some(val) = castle_flags {
             self.castle_flags = val;
+        }
+
+        if let Some(val) = pawn_moved_2_steps {
+            self.pawn_moved_2_steps = val;
         }
 
         if let Some(val) = selected_piece {

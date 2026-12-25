@@ -1,6 +1,6 @@
 // TODO :
-// 1. add castling
-// 2. add en passant
+// 1. add en passant
+// 2. move game_flags updating in game.rs place_piece func to move_piece func
 
 use crate::{
     engine::{decode_castle_flags, decode_move_data, generate_move},
@@ -73,13 +73,36 @@ impl Board {
         }
     }
     pub fn move_piece(&mut self, piece: Piece, move_data: u32) {
-        let (origin, target, _, _, is_capture, _) = decode_move_data(move_data);
+        let (origin, target, is_castle, _, is_capture, is_en_passant) = decode_move_data(move_data);
 
         if is_capture {
             self.toggle_piece_on_cell(
                 self.get_piece_on_cell(target as u16).unwrap(),
                 target as u16,
             );
+        }
+
+        if is_castle {
+            let first_pos = target - 2;
+            let second_pos = target + 1;
+
+            let mut rook = self.get_piece_on_cell(first_pos as u16);
+            if let Some(p) = rook {
+                self.toggle_piece_on_cell(p, first_pos as u16);
+                self.toggle_piece_on_cell(p, second_pos as u16);
+            } else {
+                rook = self.get_piece_on_cell(second_pos as u16);
+                self.toggle_piece_on_cell(rook.unwrap(), second_pos as u16);
+                self.toggle_piece_on_cell(rook.unwrap(), first_pos as u16 + 1);
+            }
+        }
+
+        if is_en_passant {
+            self.toggle_piece_on_cell(piece, origin as u16);
+            self.toggle_piece_on_cell(piece, target as u16);
+
+            let capture_piece = self.get_piece_on_cell()
+            self.toggle_piece_on_cell(self.get_piece_on_cell(cell), cell);
         }
 
         self.toggle_piece_on_cell(piece, origin as u16);
@@ -124,13 +147,18 @@ impl Board {
 
         0
     }
-    pub fn is_in_check(&self, is_white: bool, castle_flags: u8) -> bool {
+    pub fn is_in_check(
+        &self,
+        is_white: bool,
+        castle_flags: u8,
+        pawn_moved_2_steps: Option<u16>,
+    ) -> bool {
         for i in 0u16..64 {
             let piece = self.get_piece_on_cell(i);
             let king_cell = self.get_king_cell(is_white);
 
             if let Some(p) = piece {
-                let moves = self.get_legal_moves_of_piece(p, i, castle_flags);
+                let moves = self.get_legal_moves_of_piece(p, i, castle_flags, pawn_moved_2_steps);
                 for move_data in moves {
                     let (_, target, _, _, _, _) = decode_move_data(move_data);
                     if target as u16 == king_cell {
@@ -148,15 +176,20 @@ impl Board {
         piece: Piece,
         pos: u16,
         castle_flags: u8,
+        pawn_moved_2_steps: Option<u16>,
     ) -> Vec<u32> {
-        let moves = self.get_legal_moves_of_piece(piece, pos, castle_flags);
+        let moves = self.get_legal_moves_of_piece(piece, pos, castle_flags, pawn_moved_2_steps);
         let mut new_moves: Vec<u32> = Vec::new();
 
         let mut test_board = *self;
         for move_data in moves {
             test_board.move_piece(piece, move_data);
 
-            if !test_board.is_in_check(test_board.is_piece_white(piece), castle_flags) {
+            if !test_board.is_in_check(
+                test_board.is_piece_white(piece),
+                castle_flags,
+                pawn_moved_2_steps,
+            ) {
                 new_moves.push(move_data);
             }
         }
@@ -164,9 +197,17 @@ impl Board {
         new_moves
     }
 
-    fn get_legal_moves_of_piece(&self, piece: Piece, pos: u16, castle_flags: u8) -> Vec<u32> {
+    fn get_legal_moves_of_piece(
+        &self,
+        piece: Piece,
+        pos: u16,
+        castle_flags: u8,
+        pawn_moved_2_steps: Option<u16>,
+    ) -> Vec<u32> {
         match piece {
-            Piece::WhitePawn | Piece::BlackPawn => self.get_pawn_legal_moves(pos),
+            Piece::WhitePawn | Piece::BlackPawn => {
+                self.get_pawn_legal_moves(pos, pawn_moved_2_steps)
+            }
             Piece::WhiteKnight | Piece::BlackKnight => self.get_knight_legal_moves(pos),
             Piece::WhiteBishop | Piece::BlackBishop => self.get_bishop_legal_moves(pos),
             Piece::WhiteRook | Piece::BlackRook => self.get_rook_legal_moves(pos),
@@ -175,7 +216,7 @@ impl Board {
         }
     }
 
-    fn get_pawn_legal_moves(&self, pos: u16) -> Vec<u32> {
+    fn get_pawn_legal_moves(&self, pos: u16, pawn_moved_2_steps: Option<u16>) -> Vec<u32> {
         let mut moves: Vec<u32> = Vec::new();
         let is_white = self.is_piece_white(self.get_piece_on_cell(pos).unwrap());
         let dir: i8 = if is_white { 1 } else { -1 };
@@ -228,6 +269,11 @@ impl Board {
                     false,
                 ));
             }
+        }
+
+        if let Some(moved_pos) = pawn_moved_2_steps {
+            let target = (moved_pos as i8 + 8 * dir) as u8;
+            moves.push(generate_move(pos as u8, target, false, false, true, true));
         }
 
         moves
