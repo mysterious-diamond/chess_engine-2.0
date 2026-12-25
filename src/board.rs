@@ -3,7 +3,7 @@
 // 2. add en passant
 
 use crate::{
-    engine::{decode_move_data, generate_move},
+    engine::{decode_castle_flags, decode_move_data, generate_move},
     game::Piece,
 };
 
@@ -124,13 +124,13 @@ impl Board {
 
         0
     }
-    pub fn is_in_check(&self, is_white: bool) -> bool {
+    pub fn is_in_check(&self, is_white: bool, castle_flags: u8) -> bool {
         for i in 0u16..64 {
             let piece = self.get_piece_on_cell(i);
             let king_cell = self.get_king_cell(is_white);
 
             if let Some(p) = piece {
-                let moves = self.get_legal_moves_of_piece(p, i);
+                let moves = self.get_legal_moves_of_piece(p, i, castle_flags);
                 for move_data in moves {
                     let (_, target, _, _, _, _) = decode_move_data(move_data);
                     if target as u16 == king_cell {
@@ -143,15 +143,20 @@ impl Board {
         false
     }
 
-    pub fn get_strictly_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
-        let moves = self.get_legal_moves_of_piece(piece, pos);
+    pub fn get_strictly_legal_moves_of_piece(
+        &self,
+        piece: Piece,
+        pos: u16,
+        castle_flags: u8,
+    ) -> Vec<u32> {
+        let moves = self.get_legal_moves_of_piece(piece, pos, castle_flags);
         let mut new_moves: Vec<u32> = Vec::new();
 
         let mut test_board = *self;
         for move_data in moves {
             test_board.move_piece(piece, move_data);
 
-            if !test_board.is_in_check(test_board.is_piece_white(piece)) {
+            if !test_board.is_in_check(test_board.is_piece_white(piece), castle_flags) {
                 new_moves.push(move_data);
             }
         }
@@ -159,14 +164,14 @@ impl Board {
         new_moves
     }
 
-    fn get_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
+    fn get_legal_moves_of_piece(&self, piece: Piece, pos: u16, castle_flags: u8) -> Vec<u32> {
         match piece {
             Piece::WhitePawn | Piece::BlackPawn => self.get_pawn_legal_moves(pos),
             Piece::WhiteKnight | Piece::BlackKnight => self.get_knight_legal_moves(pos),
             Piece::WhiteBishop | Piece::BlackBishop => self.get_bishop_legal_moves(pos),
             Piece::WhiteRook | Piece::BlackRook => self.get_rook_legal_moves(pos),
             Piece::WhiteQueen | Piece::BlackQueen => self.get_queen_legal_moves(pos),
-            Piece::WhiteKing | Piece::BlackKing => self.get_king_legal_moves(pos),
+            Piece::WhiteKing | Piece::BlackKing => self.get_king_legal_moves(pos, castle_flags),
         }
     }
 
@@ -552,7 +557,7 @@ impl Board {
 
         moves
     }
-    fn get_king_legal_moves(&self, pos: u16) -> Vec<u32> {
+    fn get_king_legal_moves(&self, pos: u16, castle_flags: u8) -> Vec<u32> {
         let mut moves: Vec<u32> = Vec::new();
         let neighbors: Vec<Vec<i8>> = vec![vec![7, 8, 9], vec![-1, 1], vec![-7, -8, -9]];
 
@@ -592,6 +597,49 @@ impl Board {
                     false,
                     false,
                     is_capture,
+                    false,
+                ));
+            }
+        }
+
+        let (ws_castle, wl_castle, bs_castle, bl_castle) = decode_castle_flags(castle_flags);
+        let flags = [ws_castle, wl_castle, bs_castle, bl_castle];
+        let numbers: Vec<(u16, u16, u8)> = vec![(4, 7, 6), (4, 0, 2), (60, 63, 62), (56, 60, 58)];
+
+        for i in 0..flags.len() {
+            if !flags[i] {
+                continue;
+            }
+
+            let rook_cell = numbers[i].1;
+            let queen_cell = numbers[i].0;
+
+            let piece_on_rook_cell = self.get_piece_on_cell(rook_cell);
+            let is_piece_there = !piece_on_rook_cell.is_none();
+            let is_rook_there = is_piece_there
+                && (piece_on_rook_cell.unwrap() == Piece::WhiteRook
+                    || piece_on_rook_cell.unwrap() == Piece::BlackRook);
+
+            let (max, min) = (
+                numbers[i].0.max(numbers[i].1),
+                numbers[i].0.min(numbers[i].1),
+            );
+
+            let mut is_path_clear = true;
+            for j in (min + 1)..=(max - 1) {
+                if !self.get_piece_on_cell(j).is_none() {
+                    is_path_clear = false;
+                    break;
+                }
+            }
+
+            if is_rook_there && is_path_clear {
+                moves.push(generate_move(
+                    queen_cell as u8,
+                    numbers[i].2,
+                    true,
+                    false,
+                    false,
                     false,
                 ));
             }

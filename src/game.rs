@@ -184,7 +184,11 @@ impl Game {
                 return;
             }
 
-            let legal_moves = self.board.get_strictly_legal_moves_of_piece(val, cell);
+            let legal_moves = self.board.get_strictly_legal_moves_of_piece(
+                val,
+                cell,
+                self.game_flags.castle_flags,
+            );
             self.game_flags.change_flags(
                 Some(true),
                 None,
@@ -201,6 +205,7 @@ impl Game {
     fn place_piece(&mut self, cell: u16) {
         let selected_piece = self.game_flags.selected_piece.unwrap();
         let selected_legal_moves = self.game_flags.selected_legal_moves.clone().unwrap();
+        let selected_cell = self.game_flags.selected_cell;
 
         let mut moved = false;
         let mut enable_en_passant = false;
@@ -235,24 +240,44 @@ impl Game {
         let (mut ws_castle, mut wl_castle, mut bs_castle, mut bl_castle) =
             decode_castle_flags(self.game_flags.castle_flags);
 
-        if selected_piece == Piece::WhiteKing {
+        if selected_piece == Piece::WhiteKing && moved {
             ws_castle = false;
             wl_castle = false;
         }
 
-        if selected_piece == Piece::BlackKing {
+        if selected_piece == Piece::BlackKing && moved {
             bs_castle = false;
             bl_castle = false;
         }
 
-        let caste_flags = encode_castle_flags(ws_castle, wl_castle, bs_castle, bl_castle);
+        if selected_piece == Piece::WhiteRook && moved {
+            if selected_cell == 0 {
+                wl_castle = false;
+            }
+
+            if selected_cell == 7 {
+                ws_castle = false;
+            }
+        }
+
+        if selected_piece == Piece::BlackRook && moved {
+            if selected_cell == 56 {
+                bl_castle = false;
+            }
+
+            if selected_cell == 63 {
+                bs_castle = false;
+            }
+        }
+
+        let castle_flags = encode_castle_flags(ws_castle, wl_castle, bs_castle, bl_castle);
 
         self.game_flags.change_flags(
             Some(false),
             Some(enable_en_passant),
-            Some(self.board.is_in_check(is_white_turn)),
+            Some(self.board.is_in_check(is_white_turn, castle_flags)),
             Some(is_white_turn),
-            Some(caste_flags),
+            Some(castle_flags),
             Some(None),
             Some(None),
             Some(0),
