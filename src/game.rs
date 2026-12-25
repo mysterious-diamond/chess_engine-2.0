@@ -211,7 +211,7 @@ impl Game {
         let mut enable_en_passant = false;
 
         for move_data in selected_legal_moves {
-            let (origin, target, _, _, _, _) = decode_move_data(move_data);
+            let (origin, target, is_castle, _, _, _) = decode_move_data(move_data);
             if target as u16 != cell {
                 continue;
             }
@@ -224,6 +224,23 @@ impl Game {
 
             if is_pawn && is_moved_2_rows_front {
                 enable_en_passant = true;
+            }
+
+            if is_castle {
+                let first_pos = target - 2;
+                let second_pos = target + 1;
+
+                let mut rook = self.board.get_piece_on_cell(first_pos as u16);
+                if let Some(p) = rook {
+                    self.board.toggle_piece_on_cell(p, first_pos as u16);
+                    self.board.toggle_piece_on_cell(p, second_pos as u16);
+                } else {
+                    rook = self.board.get_piece_on_cell(second_pos as u16);
+                    self.board
+                        .toggle_piece_on_cell(rook.unwrap(), second_pos as u16);
+                    self.board
+                        .toggle_piece_on_cell(rook.unwrap(), first_pos as u16 + 1);
+                }
             }
 
             break;
