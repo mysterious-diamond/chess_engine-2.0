@@ -4,7 +4,7 @@
 
 use crate::{
     engine::{decode_castle_flags, decode_move_data, generate_move},
-    game::Piece,
+    game::{GameFlags, Piece},
 };
 
 #[derive(Clone, Copy)]
@@ -72,7 +72,7 @@ impl Board {
             None
         }
     }
-    pub fn move_piece(&mut self, piece: Piece, move_data: u32) {
+    pub fn move_piece(&mut self, piece: Piece, move_data: u32, pawn_moved_2_steps: Option<u16>) {
         let (origin, target, is_castle, _, is_capture, is_en_passant) = decode_move_data(move_data);
 
         if is_capture {
@@ -81,6 +81,9 @@ impl Board {
                 target as u16,
             );
         }
+
+        self.toggle_piece_on_cell(piece, origin as u16);
+        self.toggle_piece_on_cell(piece, target as u16);
 
         if is_castle {
             let first_pos = target - 2;
@@ -98,15 +101,19 @@ impl Board {
         }
 
         if is_en_passant {
-            self.toggle_piece_on_cell(piece, origin as u16);
-            self.toggle_piece_on_cell(piece, target as u16);
+            let capture_cell = pawn_moved_2_steps;
+            let capture_cell = if let Some(val) = capture_cell {
+                val
+            } else {
+                return;
+            };
 
-            let capture_piece = self.get_piece_on_cell()
-            self.toggle_piece_on_cell(self.get_piece_on_cell(cell), cell);
+            let capture_piece = self
+                .get_piece_on_cell(capture_cell)
+                .expect("No pawn found on en passant cell");
+
+            self.toggle_piece_on_cell(capture_piece, capture_cell);
         }
-
-        self.toggle_piece_on_cell(piece, origin as u16);
-        self.toggle_piece_on_cell(piece, target as u16);
     }
     pub fn toggle_piece_on_cell(&mut self, piece: Piece, cell: u16) {
         match piece {
@@ -183,7 +190,7 @@ impl Board {
 
         let mut test_board = *self;
         for move_data in moves {
-            test_board.move_piece(piece, move_data);
+            test_board.move_piece(piece, move_data, pawn_moved_2_steps);
 
             if !test_board.is_in_check(
                 test_board.is_piece_white(piece),
@@ -271,9 +278,13 @@ impl Board {
             }
         }
 
-        if let Some(moved_pos) = pawn_moved_2_steps {
+        if let Some(moved_pos) = pawn_moved_2_steps
+            && pos.abs_diff(moved_pos) == 1
+        {
             let target = (moved_pos as i8 + 8 * dir) as u8;
-            moves.push(generate_move(pos as u8, target, false, false, true, true));
+            if self.get_piece_on_cell(target as u16).is_none() && pos / 8 == moved_pos / 8 {
+                moves.push(generate_move(pos as u8, target, false, false, false, true));
+            }
         }
 
         moves
@@ -674,7 +685,6 @@ impl Board {
             let mut is_path_clear = true;
             for j in (min + 1)..=(max - 1) {
                 if !self.get_piece_on_cell(j).is_none() {
-                    println!("path aint clear bud");
                     is_path_clear = false;
                     break;
                 }

@@ -209,7 +209,7 @@ impl Game {
         let selected_cell = self.game_flags.selected_cell;
 
         let mut moved = false;
-        let mut enable_en_passant = false;
+        let mut pawn_moved_2_steps = None;
 
         for move_data in selected_legal_moves {
             let (origin, target, _, _, _, _) = decode_move_data(move_data);
@@ -217,14 +217,18 @@ impl Game {
                 continue;
             }
 
-            self.board.move_piece(selected_piece, move_data);
+            self.board.move_piece(
+                selected_piece,
+                move_data,
+                self.game_flags.pawn_moved_2_steps,
+            );
             moved = true;
 
             let is_pawn = selected_piece == Piece::WhitePawn || selected_piece == Piece::BlackPawn;
             let is_moved_2_rows_front = origin.abs_diff(target) == 16;
 
             if is_pawn && is_moved_2_rows_front {
-                enable_en_passant = true;
+                pawn_moved_2_steps = Some(target as u16);
             }
 
             break;
@@ -272,11 +276,6 @@ impl Game {
         }
 
         let castle_flags = encode_castle_flags(ws_castle, wl_castle, bs_castle, bl_castle);
-        let pawn_moved_2_steps = if enable_en_passant {
-            Some(selected_cell)
-        } else {
-            None
-        };
 
         self.game_flags.change_flags(
             Some(false),
