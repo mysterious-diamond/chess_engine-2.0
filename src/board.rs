@@ -1,6 +1,5 @@
 // TODO :
-// 1. add en passant
-// 2. move game_flags updating in game.rs place_piece func to move_piece func
+// TIDY UP CODE
 
 use crate::{
     engine::{decode_castle_flags, decode_move_data, generate_move},
@@ -86,33 +85,11 @@ impl Board {
         self.toggle_piece_on_cell(piece, target as u16);
 
         if is_castle {
-            let first_pos = target - 2;
-            let second_pos = target + 1;
-
-            let mut rook = self.get_piece_on_cell(first_pos as u16);
-            if let Some(p) = rook {
-                self.toggle_piece_on_cell(p, first_pos as u16);
-                self.toggle_piece_on_cell(p, second_pos as u16);
-            } else {
-                rook = self.get_piece_on_cell(second_pos as u16);
-                self.toggle_piece_on_cell(rook.unwrap(), second_pos as u16);
-                self.toggle_piece_on_cell(rook.unwrap(), first_pos as u16 + 1);
-            }
+            self.handle_castling(target as u16);
         }
 
         if is_en_passant {
-            let capture_cell = pawn_moved_2_steps;
-            let capture_cell = if let Some(val) = capture_cell {
-                val
-            } else {
-                return;
-            };
-
-            let capture_piece = self
-                .get_piece_on_cell(capture_cell)
-                .expect("No pawn found on en passant cell");
-
-            self.toggle_piece_on_cell(capture_piece, capture_cell);
+            self.handle_en_passant(pawn_moved_2_steps);
         }
     }
     pub fn toggle_piece_on_cell(&mut self, piece: Piece, cell: u16) {
@@ -227,56 +204,9 @@ impl Board {
         let mut moves: Vec<u32> = Vec::new();
         let is_white = self.is_piece_white(self.get_piece_on_cell(pos).unwrap());
         let dir: i8 = if is_white { 1 } else { -1 };
-        let promotion_row = if is_white { 7 } else { 0 };
 
-        let offsets = vec![8 * dir, 16 * dir];
-        for offset in offsets {
-            let target = (pos as i8 + offset) as u16;
-            let is_empty = self.get_piece_on_cell(target).is_none();
-
-            if !is_empty {
-                break;
-            }
-            let is_moved = (pos / 8) != if is_white { 1 } else { 6 };
-            let is_promote = (target / 8) == promotion_row;
-
-            if offset.abs() == 16 && is_moved {
-                continue;
-            }
-
-            moves.push(generate_move(
-                pos as u8,
-                target as u8,
-                false,
-                is_promote,
-                false,
-                false,
-            ));
-        }
-
-        // diags
-        let offsets = vec![7 * dir, 9 * dir];
-
-        for offset in offsets {
-            let target = (pos as i8 + offset) as u16;
-
-            let piece_on_target = self.get_piece_on_cell(target);
-            let is_enemy_on_target = !piece_on_target.is_none()
-                && self.is_piece_white(piece_on_target.unwrap()) != is_white;
-
-            if target / 8 != pos / 8 && is_enemy_on_target {
-                let is_promote = target / 8 == promotion_row;
-
-                moves.push(generate_move(
-                    pos as u8,
-                    target as u8,
-                    false,
-                    is_promote,
-                    true,
-                    false,
-                ));
-            }
-        }
+        self.insert_pawn_forward_moves(&mut moves, pos);
+        self.insert_pawn_diag_moves(&mut moves, pos);
 
         if let Some(moved_pos) = pawn_moved_2_steps
             && pos.abs_diff(moved_pos) == 1
@@ -291,52 +221,10 @@ impl Board {
     }
     fn get_knight_legal_moves(&self, pos: u16) -> Vec<u32> {
         let mut moves: Vec<u32> = Vec::new();
-        let mut possible_targets: Vec<u16> = Vec::new();
+        let possible_targets: Vec<u16> = self.get_knight_possible_targets(pos);
 
         let piece = self.get_piece_on_cell(pos).unwrap();
         let team = self.is_piece_white(piece);
-
-        let (col, row): (u16, u16) = (pos % 8, pos / 8);
-
-        if col > 0 {
-            if row > 1 {
-                possible_targets.push(pos - 17);
-            }
-
-            if row < 6 {
-                possible_targets.push(pos + 15);
-            }
-        }
-
-        if col < 7 {
-            if row > 1 {
-                possible_targets.push(pos - 15);
-            }
-
-            if row < 6 {
-                possible_targets.push(pos + 17);
-            }
-        }
-
-        if col > 1 {
-            if row > 0 {
-                possible_targets.push(pos - 10);
-            }
-
-            if row < 7 {
-                possible_targets.push(pos + 6);
-            }
-        }
-
-        if col < 6 {
-            if row > 0 {
-                possible_targets.push(pos - 6);
-            }
-
-            if row < 7 {
-                possible_targets.push(pos + 10);
-            }
-        }
 
         for target in possible_targets {
             let piece_on_target = self.get_piece_on_cell(target);
@@ -704,5 +592,142 @@ impl Board {
         }
 
         moves
+    }
+
+    fn handle_en_passant(&mut self, pawn_moved_2_steps: Option<u16>) {
+        let capture_cell = pawn_moved_2_steps;
+        let capture_cell = if let Some(val) = capture_cell {
+            val
+        } else {
+            return;
+        };
+
+        let capture_piece = self
+            .get_piece_on_cell(capture_cell)
+            .expect("No pawn found on en passant cell");
+
+        self.toggle_piece_on_cell(capture_piece, capture_cell);
+    }
+    fn handle_castling(&mut self, target: u16) {
+        let first_pos = target - 2;
+        let second_pos = target + 1;
+
+        let mut rook = self.get_piece_on_cell(first_pos);
+        if let Some(p) = rook {
+            self.toggle_piece_on_cell(p, first_pos);
+            self.toggle_piece_on_cell(p, second_pos);
+        } else {
+            rook = self.get_piece_on_cell(second_pos);
+            self.toggle_piece_on_cell(rook.unwrap(), second_pos);
+            self.toggle_piece_on_cell(rook.unwrap(), first_pos + 1);
+        }
+    }
+
+    fn insert_pawn_forward_moves(&self, moves: &mut Vec<u32>, pos: u16) {
+        let piece = self.get_piece_on_cell(pos).expect("No pawn here somehow");
+        let is_white = self.is_piece_white(piece);
+        let dir = if is_white { 1 } else { -1 };
+        let promotion_row = if is_white { 7 } else { 0 };
+
+        let offsets = vec![8 * dir, 16 * dir];
+        for offset in offsets {
+            let target = (pos as i8 + offset) as u16;
+            let is_empty = self.get_piece_on_cell(target).is_none();
+
+            if !is_empty {
+                break;
+            }
+            let is_moved = (pos / 8) != if is_white { 1 } else { 6 };
+            let is_promote = (target / 8) == promotion_row;
+
+            if offset.abs() == 16 && is_moved {
+                continue;
+            }
+
+            moves.push(generate_move(
+                pos as u8,
+                target as u8,
+                false,
+                is_promote,
+                false,
+                false,
+            ));
+        }
+    }
+    fn insert_pawn_diag_moves(&self, moves: &mut Vec<u32>, pos: u16) {
+        let piece = self.get_piece_on_cell(pos).expect("No pawn here somehow");
+        let is_white = self.is_piece_white(piece);
+        let dir = if is_white { 1 } else { -1 };
+        let promotion_row = if is_white { 7 } else { 0 };
+        let offsets = vec![7 * dir, 9 * dir];
+
+        for offset in offsets {
+            let target = (pos as i8 + offset) as u16;
+
+            let piece_on_target = self.get_piece_on_cell(target);
+            let is_enemy_on_target = !piece_on_target.is_none()
+                && self.is_piece_white(piece_on_target.unwrap()) != is_white;
+
+            if target / 8 != pos / 8 && is_enemy_on_target {
+                let is_promote = target / 8 == promotion_row;
+
+                moves.push(generate_move(
+                    pos as u8,
+                    target as u8,
+                    false,
+                    is_promote,
+                    true,
+                    false,
+                ));
+            }
+        }
+    }
+
+    fn get_knight_possible_targets(&self, pos: u16) -> Vec<u16> {
+        let col = pos % 8;
+        let row = pos / 8;
+        let mut possible_targets: Vec<u16> = Vec::new();
+
+        if col > 0 {
+            if row > 1 {
+                possible_targets.push(pos - 17);
+            }
+
+            if row < 6 {
+                possible_targets.push(pos + 15);
+            }
+        }
+
+        if col < 7 {
+            if row > 1 {
+                possible_targets.push(pos - 15);
+            }
+
+            if row < 6 {
+                possible_targets.push(pos + 17);
+            }
+        }
+
+        if col > 1 {
+            if row > 0 {
+                possible_targets.push(pos - 10);
+            }
+
+            if row < 7 {
+                possible_targets.push(pos + 6);
+            }
+        }
+
+        if col < 6 {
+            if row > 0 {
+                possible_targets.push(pos - 6);
+            }
+
+            if row < 7 {
+                possible_targets.push(pos + 10);
+            }
+        }
+
+        possible_targets
     }
 }

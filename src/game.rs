@@ -1,3 +1,6 @@
+// TODO:
+// TIDY UP CODE
+
 use macroquad::{
     color::{Color, RED, WHITE},
     input::{MouseButton, is_mouse_button_pressed, mouse_position},
