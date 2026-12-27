@@ -265,8 +265,6 @@ impl Board {
                 |row: u16| -> bool { (range.1 == 7 && row == 0) || (range.1 == 0 && row == 7) };
 
             while !is_col_limit(col) && !is_row_limit(row) {
-                println!("doing bishop loop");
-
                 col = if range.0 == 0 { col + 1 } else { col - 1 };
                 row = if range.1 == 0 { row + 1 } else { row - 1 };
 
@@ -332,10 +330,10 @@ impl Board {
     fn get_king_legal_moves(&self, pos: u16, castle_flags: u8) -> Vec<u32> {
         let mut moves: Vec<u32> = Vec::new();
 
+        self.insert_king_normal_moves(&mut moves, pos);
+
         let piece = self.get_piece_on_cell(pos).unwrap();
         let is_team_white = self.is_piece_white(piece);
-
-        self.insert_king_normal_moves(&mut moves, pos);
 
         let (ws_castle, wl_castle, bs_castle, bl_castle) = decode_castle_flags(castle_flags);
         let flags = [ws_castle, wl_castle, bs_castle, bl_castle];
@@ -346,32 +344,11 @@ impl Board {
                 continue;
             }
 
-            let rook_cell = numbers[i].1;
-            let queen_cell = numbers[i].0;
+            let king_cell = numbers[i].0;
 
-            let piece_on_rook_cell = self.get_piece_on_cell(rook_cell);
-            let is_piece_there = !piece_on_rook_cell.is_none();
-            let is_rook_there = is_piece_there
-                && (piece_on_rook_cell.unwrap() == Piece::WhiteRook
-                    || piece_on_rook_cell.unwrap() == Piece::BlackRook);
-
-            let (max, min) = (
-                numbers[i].0.max(numbers[i].1),
-                numbers[i].0.min(numbers[i].1),
-            );
-
-            let mut is_path_clear = true;
-            for j in (min + 1)..=(max - 1) {
-                if !self.get_piece_on_cell(j).is_none() {
-                    is_path_clear = false;
-                    break;
-                }
-            }
-
-            if is_rook_there && is_path_clear {
-                println!("path is clear bud");
+            if self.is_castle_type_available(numbers[i]) {
                 moves.push(generate_move(
-                    queen_cell as u8,
+                    king_cell as u8,
                     numbers[i].2,
                     true,
                     false,
@@ -531,14 +508,10 @@ impl Board {
     ) -> bool {
         let cell = col + row * 8;
         let piece_on_cell = self.get_piece_on_cell(cell);
-        let piece = self.get_piece_on_cell(pos).unwrap();
         let is_white = self.is_piece_white(self.get_piece_on_cell(pos).unwrap());
 
         let is_capture = if let Some(p) = piece_on_cell {
             if is_white == self.is_piece_white(p) {
-                if piece == Piece::WhiteBishop || piece == Piece::BlackBishop {
-                    println!("stopped, {}, {}", pos, cell);
-                }
                 return true;
             }
 
@@ -550,10 +523,6 @@ impl Board {
         moves.push(generate_move(
             pos as u8, cell as u8, false, false, is_capture, false,
         ));
-
-        if piece == Piece::WhiteBishop || piece == Piece::BlackBishop {
-            println!("inserted");
-        }
 
         is_capture
     }
@@ -598,5 +567,26 @@ impl Board {
                 ));
             }
         }
+    }
+    fn is_castle_type_available(&self, numbers: (u16, u16, u8)) -> bool {
+        let rook_cell = numbers.1;
+
+        let piece_on_rook_cell = self.get_piece_on_cell(rook_cell);
+        let is_piece_there = !piece_on_rook_cell.is_none();
+        let is_rook_there = is_piece_there
+            && (piece_on_rook_cell.unwrap() == Piece::WhiteRook
+                || piece_on_rook_cell.unwrap() == Piece::BlackRook);
+
+        let (max, min) = (numbers.0.max(numbers.1), numbers.0.min(numbers.1));
+
+        let mut is_path_clear = true;
+        for j in (min + 1)..=(max - 1) {
+            if !self.get_piece_on_cell(j).is_none() {
+                is_path_clear = false;
+                break;
+            }
+        }
+
+        is_rook_there && is_path_clear
     }
 }
