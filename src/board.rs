@@ -252,118 +252,28 @@ impl Board {
     }
     fn get_bishop_legal_moves(&self, pos: u16) -> Vec<u32> {
         let mut moves: Vec<u32> = Vec::new();
-        let piece = self.get_piece_on_cell(pos);
-        let is_white = self.is_piece_white(piece.unwrap());
+        let ranges: [(u16, u16); 4] = [(0, 0), (7, 0), (0, 7), (7, 7)];
 
         // left upper diagonal
-        let (mut col, mut row): (u16, u16) = (pos % 8, pos / 8);
-        while col > 0 && row > 0 {
-            col -= 1;
-            row -= 1;
+        for range in ranges {
+            let mut col: u16 = pos % 8;
+            let mut row: u16 = pos / 8;
 
-            let cell = col + row * 8;
-            let piece_on_cell = self.get_piece_on_cell(cell);
-            let is_empty = piece_on_cell.is_none();
+            let is_col_limit =
+                |col: u16| -> bool { (range.0 == 7 && col == 0) || (range.0 == 0 && col == 7) };
+            let is_row_limit =
+                |row: u16| -> bool { (range.1 == 7 && row == 0) || (range.1 == 0 && row == 7) };
 
-            if is_empty {
-                moves.push(generate_move(
-                    pos as u8, cell as u8, false, false, false, false,
-                ));
-            } else {
-                let is_diff_team = self.is_piece_white(piece_on_cell.unwrap()) != is_white;
-                if !is_diff_team {
+            while !is_col_limit(col) && !is_row_limit(row) {
+                println!("doing bishop loop");
+
+                col = if range.0 == 0 { col + 1 } else { col - 1 };
+                row = if range.1 == 0 { row + 1 } else { row - 1 };
+
+                let stop = self.insert_rook_or_bishop_moves(&mut moves, col, row, pos);
+                if stop {
                     break;
                 }
-
-                moves.push(generate_move(
-                    pos as u8, cell as u8, false, false, true, false,
-                ));
-
-                break;
-            }
-        }
-
-        // right top diagonal
-        let (mut col, mut row): (u16, u16) = (pos % 8, pos / 8);
-        while col < 7 && row > 0 {
-            col += 1;
-            row -= 1;
-
-            let cell = col + row * 8;
-            let piece_on_cell = self.get_piece_on_cell(cell);
-            let is_empty = piece_on_cell.is_none();
-
-            if is_empty {
-                moves.push(generate_move(
-                    pos as u8, cell as u8, false, false, false, false,
-                ));
-            } else {
-                let is_diff_team = self.is_piece_white(piece_on_cell.unwrap()) != is_white;
-                if !is_diff_team {
-                    break;
-                }
-
-                moves.push(generate_move(
-                    pos as u8, cell as u8, false, false, true, false,
-                ));
-
-                break;
-            }
-        }
-
-        // left bottom diagonal
-        let (mut col, mut row): (u16, u16) = (pos % 8, pos / 8);
-        while col > 0 && row < 7 {
-            col -= 1;
-            row += 1;
-
-            let cell = col + row * 8;
-            let piece_on_cell = self.get_piece_on_cell(cell);
-            let is_empty = piece_on_cell.is_none();
-
-            if is_empty {
-                moves.push(generate_move(
-                    pos as u8, cell as u8, false, false, false, false,
-                ));
-            } else {
-                let is_diff_team = self.is_piece_white(piece_on_cell.unwrap()) != is_white;
-                if !is_diff_team {
-                    break;
-                }
-
-                moves.push(generate_move(
-                    pos as u8, cell as u8, false, false, true, false,
-                ));
-
-                break;
-            }
-        }
-
-        // right bottom diagonal
-        let (mut col, mut row): (u16, u16) = (pos % 8, pos / 8);
-        while col < 7 && row < 7 {
-            col += 1;
-            row += 1;
-
-            let cell = col + row * 8;
-            let piece_on_cell = self.get_piece_on_cell(cell);
-            let is_empty = piece_on_cell.is_none();
-
-            if is_empty {
-                moves.push(generate_move(
-                    pos as u8, cell as u8, false, false, false, false,
-                ));
-            } else {
-                let is_diff_team = self.is_piece_white(piece_on_cell.unwrap()) != is_white;
-                if !is_diff_team {
-                    break;
-                }
-
-                moves.push(generate_move(
-                    pos as u8, cell as u8, false, false, true, false,
-                ));
-
-                break;
             }
         }
 
@@ -375,116 +285,33 @@ impl Board {
         let original_row = pos / 8;
         let original_column = pos % 8;
 
-        let piece = self.get_piece_on_cell(pos).unwrap();
-        let team = self.is_piece_white(piece);
-
         for row in original_row + 1..=7 {
-            let target = original_column + row * 8;
-            let piece_on_cell = self.get_piece_on_cell(target);
-            let is_capture = if let Some(p) = piece_on_cell {
-                if team == self.is_piece_white(p) {
-                    break;
-                }
-
-                true
-            } else {
-                false
-            };
-
-            moves.push(generate_move(
-                pos as u8,
-                target as u8,
-                false,
-                false,
-                is_capture,
-                false,
-            ));
-
-            if is_capture {
+            let stop = self.insert_rook_or_bishop_moves(&mut moves, original_column, row, pos);
+            if stop {
                 break;
             }
         }
 
         if original_row != 0 {
             for row in (0..=original_row - 1).rev() {
-                let target = original_column + row * 8;
-                let piece_on_cell = self.get_piece_on_cell(target);
-                let is_capture = if let Some(p) = piece_on_cell {
-                    if team == self.is_piece_white(p) {
-                        break;
-                    }
-
-                    true
-                } else {
-                    false
-                };
-
-                moves.push(generate_move(
-                    pos as u8,
-                    target as u8,
-                    false,
-                    false,
-                    is_capture,
-                    false,
-                ));
-
-                if is_capture {
+                let stop = self.insert_rook_or_bishop_moves(&mut moves, original_column, row, pos);
+                if stop {
                     break;
                 }
             }
         }
 
         for column in original_column + 1..=7 {
-            let target = original_row * 8 + column;
-            let piece_on_cell = self.get_piece_on_cell(target);
-            let is_capture = if let Some(p) = piece_on_cell {
-                if team == self.is_piece_white(p) {
-                    break;
-                }
-
-                true
-            } else {
-                false
-            };
-
-            moves.push(generate_move(
-                pos as u8,
-                target as u8,
-                false,
-                false,
-                is_capture,
-                false,
-            ));
-
-            if is_capture {
+            let stop = self.insert_rook_or_bishop_moves(&mut moves, column, original_row, pos);
+            if stop {
                 break;
             }
         }
 
         if original_column != 0 {
             for column in (0..=original_column - 1).rev() {
-                let target = original_row * 8 + column;
-                let piece_on_cell = self.get_piece_on_cell(target);
-                let is_capture = if let Some(p) = piece_on_cell {
-                    if team == self.is_piece_white(p) {
-                        break;
-                    }
-
-                    true
-                } else {
-                    false
-                };
-
-                moves.push(generate_move(
-                    pos as u8,
-                    target as u8,
-                    false,
-                    false,
-                    is_capture,
-                    false,
-                ));
-
-                if is_capture {
+                let stop = self.insert_rook_or_bishop_moves(&mut moves, column, original_row, pos);
+                if stop {
                     break;
                 }
             }
@@ -504,48 +331,11 @@ impl Board {
     }
     fn get_king_legal_moves(&self, pos: u16, castle_flags: u8) -> Vec<u32> {
         let mut moves: Vec<u32> = Vec::new();
-        let neighbors: Vec<Vec<i8>> = vec![vec![7, 8, 9], vec![-1, 1], vec![-7, -8, -9]];
 
         let piece = self.get_piece_on_cell(pos).unwrap();
         let is_team_white = self.is_piece_white(piece);
 
-        let row = pos / 8;
-
-        for relative_row in 0..3 {
-            let supposed_row = ((row + 1) as i8 - relative_row).max(0) as u16;
-
-            for offset in neighbors[relative_row as usize].clone() {
-                let target = (pos as i8 + offset) as u16;
-                if target > 63 {
-                    continue;
-                }
-
-                let target_row = target / 8;
-                if target_row != supposed_row {
-                    continue;
-                }
-
-                let piece_on_target = self.get_piece_on_cell(target);
-                let is_capture = if let Some(p) = piece_on_target {
-                    if is_team_white == self.is_piece_white(p) {
-                        continue;
-                    }
-
-                    true
-                } else {
-                    false
-                };
-
-                moves.push(generate_move(
-                    pos as u8,
-                    target as u8,
-                    false,
-                    false,
-                    is_capture,
-                    false,
-                ));
-            }
-        }
+        self.insert_king_normal_moves(&mut moves, pos);
 
         let (ws_castle, wl_castle, bs_castle, bl_castle) = decode_castle_flags(castle_flags);
         let flags = [ws_castle, wl_castle, bs_castle, bl_castle];
@@ -729,5 +519,84 @@ impl Board {
         }
 
         possible_targets
+    }
+
+    // Return type is to determine if should exit loop
+    fn insert_rook_or_bishop_moves(
+        &self,
+        moves: &mut Vec<u32>,
+        col: u16,
+        row: u16,
+        pos: u16,
+    ) -> bool {
+        let cell = col + row * 8;
+        let piece_on_cell = self.get_piece_on_cell(cell);
+        let piece = self.get_piece_on_cell(pos).unwrap();
+        let is_white = self.is_piece_white(self.get_piece_on_cell(pos).unwrap());
+
+        let is_capture = if let Some(p) = piece_on_cell {
+            if is_white == self.is_piece_white(p) {
+                if piece == Piece::WhiteBishop || piece == Piece::BlackBishop {
+                    println!("stopped, {}, {}", pos, cell);
+                }
+                return true;
+            }
+
+            true
+        } else {
+            false
+        };
+
+        moves.push(generate_move(
+            pos as u8, cell as u8, false, false, is_capture, false,
+        ));
+
+        if piece == Piece::WhiteBishop || piece == Piece::BlackBishop {
+            println!("inserted");
+        }
+
+        is_capture
+    }
+
+    fn insert_king_normal_moves(&self, moves: &mut Vec<u32>, pos: u16) {
+        let neighbors: Vec<Vec<i8>> = vec![vec![7, 8, 9], vec![-1, 1], vec![-7, -8, -9]];
+        let is_team_white = self.is_piece_white(self.get_piece_on_cell(pos).unwrap());
+        let row = pos / 8;
+
+        for relative_row in 0..3 {
+            let supposed_row = ((row + 1) as i8 - relative_row).max(0) as u16;
+
+            for offset in neighbors[relative_row as usize].clone() {
+                let target = (pos as i8 + offset) as u16;
+                if target > 63 {
+                    continue;
+                }
+
+                let target_row = target / 8;
+                if target_row != supposed_row {
+                    continue;
+                }
+
+                let piece_on_target = self.get_piece_on_cell(target);
+                let is_capture = if let Some(p) = piece_on_target {
+                    if is_team_white == self.is_piece_white(p) {
+                        continue;
+                    }
+
+                    true
+                } else {
+                    false
+                };
+
+                moves.push(generate_move(
+                    pos as u8,
+                    target as u8,
+                    false,
+                    false,
+                    is_capture,
+                    false,
+                ));
+            }
+        }
     }
 }
