@@ -3,7 +3,7 @@
 
 use crate::{
     engine::{decode_castle_flags, decode_move_data, generate_move},
-    game::{GameFlags, Piece},
+    game::Piece,
 };
 
 #[derive(Clone, Copy)]

@@ -209,7 +209,6 @@ impl Game {
     fn place_piece(&mut self, cell: u16) {
         let selected_piece = self.game_flags.selected_piece.unwrap();
         let selected_legal_moves = self.game_flags.selected_legal_moves.clone().unwrap();
-        let selected_cell = self.game_flags.selected_cell;
 
         let mut moved = false;
         let mut pawn_moved_2_steps = None;
@@ -242,6 +241,27 @@ impl Game {
         } else {
             self.game_flags.is_white_turn
         };
+
+        let castle_flags = self.get_new_castling_flags(moved);
+
+        self.game_flags.change_flags(
+            Some(false),
+            Some(
+                self.board
+                    .is_in_check(is_white_turn, castle_flags, pawn_moved_2_steps),
+            ),
+            Some(is_white_turn),
+            Some(castle_flags),
+            Some(pawn_moved_2_steps),
+            Some(None),
+            Some(None),
+            Some(0),
+        );
+    }
+
+    fn get_new_castling_flags(&self, moved: bool) -> u8 {
+        let selected_piece = self.game_flags.selected_piece.unwrap();
+        let selected_cell = self.game_flags.selected_cell;
 
         // abbreviations, first letter is team, w = white, b = black.
         // second letter is type of castle, l = long, s = short.
@@ -278,21 +298,7 @@ impl Game {
             }
         }
 
-        let castle_flags = encode_castle_flags(ws_castle, wl_castle, bs_castle, bl_castle);
-
-        self.game_flags.change_flags(
-            Some(false),
-            Some(
-                self.board
-                    .is_in_check(is_white_turn, castle_flags, pawn_moved_2_steps),
-            ),
-            Some(is_white_turn),
-            Some(castle_flags),
-            Some(pawn_moved_2_steps),
-            Some(None),
-            Some(None),
-            Some(0),
-        );
+        encode_castle_flags(ws_castle, wl_castle, bs_castle, bl_castle)
     }
 }
 
