@@ -1,5 +1,6 @@
 use macroquad::{
     self,
+    audio::play_sound_once,
     color::BLACK,
     window::{clear_background, next_frame},
 };
@@ -12,7 +13,8 @@ mod game;
 
 #[macroquad::main(chess_window)]
 async fn main() {
-    let mut game: Game = Game::new();
+    let mut game: Game = Game::new().await;
+    play_sound_once(&game.sounds.game_start_sound);
 
     loop {
         game.step();

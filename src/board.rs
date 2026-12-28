@@ -27,6 +27,7 @@ pub struct Board {
 pub struct GameFlags {
     pub is_in_check: bool,
     pub is_white_turn: bool,
+    pub is_game_ended: bool,
     pub castle_flags: u8,
     pub pawn_moved_2_steps: Option<u16>,
 }
@@ -99,6 +100,7 @@ impl Board {
         self.game_flags.change_game_flags(
             is_check,
             is_white_turn,
+            self.has_game_ended(),
             castle_flags,
             pawn_moved_2_steps,
         );
@@ -140,6 +142,7 @@ impl Board {
             Piece::BlackKing => self.bk ^= 1u64 << cell,
         }
     }
+
     pub fn is_piece_white(&self, piece: Piece) -> bool {
         matches!(
             piece,
@@ -163,6 +166,22 @@ impl Board {
 
         0
     }
+
+    pub fn get_strictly_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
+        let moves = self.get_legal_moves_of_piece(piece, pos);
+        let mut new_moves: Vec<u32> = Vec::new();
+
+        let mut test_board = *self;
+        for move_data in moves {
+            test_board.move_piece(piece, move_data);
+
+            if !test_board.is_in_check(test_board.is_piece_white(piece)) {
+                new_moves.push(move_data);
+            }
+        }
+
+        new_moves
+    }
     pub fn is_in_check(&self, is_white: bool) -> bool {
         for i in 0u16..64 {
             let piece = self.get_piece_on_cell(i);
@@ -182,20 +201,24 @@ impl Board {
         false
     }
 
-    pub fn get_strictly_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
-        let moves = self.get_legal_moves_of_piece(piece, pos);
-        let mut new_moves: Vec<u32> = Vec::new();
+    fn has_game_ended(&self) -> bool {
+        let moves = self.get_all_legal_moves(self.game_flags.is_white_turn);
+        moves.is_empty()
+    }
+    fn get_all_legal_moves(&self, is_white: bool) -> Vec<u32> {
+        let mut moves: Vec<u32> = Vec::new();
 
-        let mut test_board = *self;
-        for move_data in moves {
-            test_board.move_piece(piece, move_data);
+        for cell in 0u16..64 {
+            let piece = self.get_piece_on_cell(cell);
 
-            if !test_board.is_in_check(test_board.is_piece_white(piece)) {
-                new_moves.push(move_data);
+            if let Some(val) = piece
+                && self.is_piece_white(val) == is_white
+            {
+                moves.append(&mut self.get_legal_moves_of_piece(val, cell));
             }
         }
 
-        new_moves
+        moves
     }
     fn get_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
         match piece {
@@ -209,6 +232,8 @@ impl Board {
     }
 
     fn get_pawn_legal_moves(&self, pos: u16) -> Vec<u32> {
+        println!("{}", pos);
+
         let mut moves: Vec<u32> = Vec::new();
         let is_white = self.is_piece_white(self.get_piece_on_cell(pos).unwrap());
         let dir: i8 = if is_white { 1 } else { -1 };
@@ -482,7 +507,7 @@ impl Board {
             let is_enemy_on_target = !piece_on_target.is_none()
                 && self.is_piece_white(piece_on_target.unwrap()) != is_white;
 
-            if target / 8 != pos / 8 && is_enemy_on_target {
+            if (target / 8).abs_diff(pos / 8) == 1 && is_enemy_on_target {
                 let is_promote = target / 8 == promotion_row;
 
                 moves.push(generate_move(
@@ -643,6 +668,7 @@ impl GameFlags {
         GameFlags {
             is_in_check: false,
             is_white_turn: true,
+            is_game_ended: false,
             castle_flags: encode_castle_flags(true, true, true, true),
             pawn_moved_2_steps: None,
         }
@@ -651,11 +677,13 @@ impl GameFlags {
         &mut self,
         is_in_check: bool,
         is_white_turn: bool,
+        is_game_ended: bool,
         castle_flags: u8,
         pawn_moved_2_steps: Option<u16>,
     ) {
         self.is_in_check = is_in_check;
         self.is_white_turn = is_white_turn;
+        self.is_game_ended = is_game_ended;
         self.castle_flags = castle_flags;
         self.pawn_moved_2_steps = pawn_moved_2_steps;
     }

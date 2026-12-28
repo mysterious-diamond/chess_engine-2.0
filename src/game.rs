@@ -2,6 +2,7 @@
 // TIDY UP CODE
 
 use macroquad::{
+    audio::{PlaySoundParams, Sound, load_sound, play_sound, play_sound_once},
     color::{Color, RED, WHITE},
     input::{MouseButton, is_mouse_button_pressed, mouse_position},
     miniquad,
@@ -20,6 +21,7 @@ pub struct Game {
     pub board: Board,
     pub placement_flags: PlacementFlags,
     pub textures: Textures,
+    pub sounds: Sounds,
 }
 
 pub struct Textures {
@@ -35,6 +37,14 @@ pub struct Textures {
     pub br: Texture2D,
     pub bq: Texture2D,
     pub bk: Texture2D,
+}
+pub struct Sounds {
+    pub place_sound: Sound,
+    pub capture_sound: Sound,
+    pub castle_sound: Sound,
+    pub illegal_sound: Sound,
+    pub game_start_sound: Sound,
+    pub game_end_sound: Sound,
 }
 
 #[derive(Clone)]
@@ -62,11 +72,12 @@ pub enum Piece {
 }
 
 impl Game {
-    pub fn new() -> Game {
+    pub async fn new() -> Game {
         Game {
             board: Board::new(),
             textures: Textures::new(),
             placement_flags: PlacementFlags::new(),
+            sounds: Sounds::new().await,
         }
     }
     pub fn step(&mut self) {
@@ -194,15 +205,37 @@ impl Game {
 
     fn place_piece(&mut self, cell: u16) {
         let selected_legal_moves = self.placement_flags.selected_legal_moves.clone().unwrap();
+        let mut moved = false;
+        let params = PlaySoundParams {
+            looped: false,
+            volume: 20.0,
+        };
 
         for move_data in selected_legal_moves {
-            let (_, target, _, _, _, _) = decode_move_data(move_data);
+            let (_, target, is_castle, _, is_capture, _) = decode_move_data(move_data);
             if target as u16 != cell {
                 continue;
             }
 
+            moved = true;
             self.board.handle_move(move_data);
+
+            if is_capture {
+                play_sound(&self.sounds.capture_sound, params);
+            } else if is_castle {
+                play_sound(&self.sounds.castle_sound, params);
+            } else {
+                play_sound(&self.sounds.place_sound, params);
+            }
+
+            if self.board.game_flags.is_game_ended {
+                play_sound_once(&self.sounds.game_end_sound);
+            }
             break;
+        }
+
+        if !moved {
+            play_sound_once(&self.sounds.illegal_sound);
         }
 
         self.placement_flags
@@ -225,6 +258,19 @@ impl Textures {
             br: Texture2D::from_file_with_format(include_bytes!("../assets/br.png"), None),
             bq: Texture2D::from_file_with_format(include_bytes!("../assets/bq.png"), None),
             bk: Texture2D::from_file_with_format(include_bytes!("../assets/bk.png"), None),
+        }
+    }
+}
+
+impl Sounds {
+    pub async fn new() -> Sounds {
+        Sounds {
+            place_sound: load_sound("./assets/move.wav").await.unwrap(),
+            capture_sound: load_sound("./assets/capture.wav").await.unwrap(),
+            castle_sound: load_sound("./assets/castle.wav").await.unwrap(),
+            illegal_sound: load_sound("./assets/illegal.wav").await.unwrap(),
+            game_start_sound: load_sound("./assets/game-start.wav").await.unwrap(),
+            game_end_sound: load_sound("./assets/game-end.wav").await.unwrap(),
         }
     }
 }
