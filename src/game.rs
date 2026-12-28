@@ -10,10 +10,7 @@ use macroquad::{
     window::Conf,
 };
 
-use crate::{
-    board::Board,
-    engine::{decode_castle_flags, decode_move_data, encode_castle_flags},
-};
+use crate::{board::Board, engine::decode_move_data};
 
 pub const CELL_SIZE: f32 = 100.0;
 pub const HEIGHT: f32 = 8.0 * CELL_SIZE;
@@ -21,7 +18,7 @@ pub const WIDTH: f32 = 8.0 * CELL_SIZE;
 
 pub struct Game {
     pub board: Board,
-    pub game_flags: GameFlags,
+    pub placement_flags: PlacementFlags,
     pub textures: Textures,
 }
 
@@ -41,12 +38,8 @@ pub struct Textures {
 }
 
 #[derive(Clone)]
-pub struct GameFlags {
+pub struct PlacementFlags {
     pub is_placing: bool,
-    pub is_in_check: bool,
-    pub is_white_turn: bool,
-    pub castle_flags: u8,
-    pub pawn_moved_2_steps: Option<u16>,
     pub selected_piece: Option<Piece>,
     pub selected_legal_moves: Option<Vec<u32>>,
     pub selected_cell: u16,
@@ -73,7 +66,7 @@ impl Game {
         Game {
             board: Board::new(),
             textures: Textures::new(),
-            game_flags: GameFlags::new(),
+            placement_flags: PlacementFlags::new(),
         }
     }
     pub fn step(&mut self) {
@@ -84,7 +77,7 @@ impl Game {
     pub fn render_step(&self) {
         self.draw_board();
 
-        if self.game_flags.is_placing {
+        if self.placement_flags.is_placing {
             self.render_legal_moves();
         }
 
@@ -94,7 +87,7 @@ impl Game {
     fn render_pieces(&self) {
         for i in 0..64 {
             // If piece on this cell is being placed, draw it on the camera pos instead
-            if self.game_flags.is_placing && i == self.game_flags.selected_cell {
+            if self.placement_flags.is_placing && i == self.placement_flags.selected_cell {
                 continue;
             }
 
@@ -107,19 +100,19 @@ impl Game {
             if let Some(p) = piece {
                 draw_texture(&self.get_piece_texture(p), x, y, WHITE);
 
-                let king_cell = self.board.get_king_cell(self.game_flags.is_white_turn);
-                if self.game_flags.is_in_check && king_cell == i {
+                let king_cell = self.board.get_king_cell(board.game_flags.is_white_turn);
+                if board.game_flags.is_in_check && king_cell == i {
                     draw_rectangle_lines(x, y, CELL_SIZE, CELL_SIZE, 15.0, RED);
                 }
             }
         }
 
-        if self.game_flags.is_placing {
+        if self.placement_flags.is_placing {
             self.draw_selected_piece();
         }
     }
     fn render_legal_moves(&self) {
-        let legal_moves = self.game_flags.selected_legal_moves.clone().unwrap();
+        let legal_moves = self.placement_flags.selected_legal_moves.clone().unwrap();
 
         for move_data in legal_moves {
             let (_, target, _, _, _, _) = decode_move_data(move_data);
@@ -148,7 +141,7 @@ impl Game {
     fn draw_selected_piece(&self) {
         let (x, y) = mouse_position();
 
-        let selected_piece = self.game_flags.selected_piece.unwrap();
+        let selected_piece = self.placement_flags.selected_piece.unwrap();
         draw_texture(
             &self.get_piece_texture(selected_piece),
             x - CELL_SIZE / 2.0,
@@ -179,26 +172,19 @@ impl Game {
 
         let cell = (x / CELL_SIZE) as u16 + (y / CELL_SIZE) as u16 * 8;
         let piece = self.board.get_piece_on_cell(cell);
+        let game_flags = self.board.game_flags;
 
-        if self.game_flags.is_placing {
+        if self.placement_flags.is_placing {
             self.place_piece(cell);
         } else if let Some(val) = piece {
-            if self.board.is_piece_white(val) != self.game_flags.is_white_turn {
+            if self.board.is_piece_white(val) != game_flags.is_white_turn {
                 return;
             }
 
-            let legal_moves = self.board.get_strictly_legal_moves_of_piece(
-                val,
-                cell,
-                self.game_flags.castle_flags,
-                self.game_flags.pawn_moved_2_steps,
-            );
-            self.game_flags.change_flags(
+            let legal_moves = self.board.get_strictly_legal_moves_of_piece(val, cell);
+
+            self.placement_flags.change_placement_flags(
                 Some(true),
-                None,
-                None,
-                None,
-                None,
                 Some(Some(val)),
                 Some(Some(legal_moves)),
                 Some(cell),
@@ -207,98 +193,20 @@ impl Game {
     }
 
     fn place_piece(&mut self, cell: u16) {
-        let selected_piece = self.game_flags.selected_piece.unwrap();
-        let selected_legal_moves = self.game_flags.selected_legal_moves.clone().unwrap();
-
-        let mut moved = false;
-        let mut pawn_moved_2_steps = None;
+        let selected_legal_moves = self.placement_flags.selected_legal_moves.clone().unwrap();
 
         for move_data in selected_legal_moves {
-            let (origin, target, _, _, _, _) = decode_move_data(move_data);
+            let (_, target, _, _, _, _) = decode_move_data(move_data);
             if target as u16 != cell {
                 continue;
             }
 
-            self.board.move_piece(
-                selected_piece,
-                move_data,
-                self.game_flags.pawn_moved_2_steps,
-            );
-            moved = true;
-
-            let is_pawn = selected_piece == Piece::WhitePawn || selected_piece == Piece::BlackPawn;
-            let is_moved_2_rows_front = origin.abs_diff(target) == 16;
-
-            if is_pawn && is_moved_2_rows_front {
-                pawn_moved_2_steps = Some(target as u16);
-            }
-
+            self.board.handle_move(move_data);
             break;
         }
 
-        let is_white_turn = if moved {
-            !self.game_flags.is_white_turn
-        } else {
-            self.game_flags.is_white_turn
-        };
-
-        let castle_flags = self.get_new_castling_flags(moved);
-
-        self.game_flags.change_flags(
-            Some(false),
-            Some(
-                self.board
-                    .is_in_check(is_white_turn, castle_flags, pawn_moved_2_steps),
-            ),
-            Some(is_white_turn),
-            Some(castle_flags),
-            Some(pawn_moved_2_steps),
-            Some(None),
-            Some(None),
-            Some(0),
-        );
-    }
-
-    fn get_new_castling_flags(&self, moved: bool) -> u8 {
-        let selected_piece = self.game_flags.selected_piece.unwrap();
-        let selected_cell = self.game_flags.selected_cell;
-
-        // abbreviations, first letter is team, w = white, b = black.
-        // second letter is type of castle, l = long, s = short.
-        let (mut ws_castle, mut wl_castle, mut bs_castle, mut bl_castle) =
-            decode_castle_flags(self.game_flags.castle_flags);
-
-        if selected_piece == Piece::WhiteKing && moved {
-            ws_castle = false;
-            wl_castle = false;
-        }
-
-        if selected_piece == Piece::BlackKing && moved {
-            bs_castle = false;
-            bl_castle = false;
-        }
-
-        if selected_piece == Piece::WhiteRook && moved {
-            if selected_cell == 0 {
-                wl_castle = false;
-            }
-
-            if selected_cell == 7 {
-                ws_castle = false;
-            }
-        }
-
-        if selected_piece == Piece::BlackRook && moved {
-            if selected_cell == 56 {
-                bl_castle = false;
-            }
-
-            if selected_cell == 63 {
-                bs_castle = false;
-            }
-        }
-
-        encode_castle_flags(ws_castle, wl_castle, bs_castle, bl_castle)
+        self.placement_flags
+            .change_placement_flags(Some(false), Some(None), Some(None), Some(0));
     }
 }
 
@@ -321,48 +229,24 @@ impl Textures {
     }
 }
 
-impl GameFlags {
-    pub fn new() -> GameFlags {
-        GameFlags {
+impl PlacementFlags {
+    pub fn new() -> PlacementFlags {
+        PlacementFlags {
             is_placing: false,
-            is_in_check: false,
-            is_white_turn: true,
-            castle_flags: encode_castle_flags(true, true, true, true),
-            pawn_moved_2_steps: None,
             selected_piece: None,
             selected_legal_moves: None,
             selected_cell: 0,
         }
     }
-    pub fn change_flags(
+    pub fn change_placement_flags(
         &mut self,
         is_placing: Option<bool>,
-        is_in_check: Option<bool>,
-        is_white_turn: Option<bool>,
-        castle_flags: Option<u8>,
-        pawn_moved_2_steps: Option<Option<u16>>,
         selected_piece: Option<Option<Piece>>,
         selected_legal_moves: Option<Option<Vec<u32>>>,
         selected_cell: Option<u16>,
     ) {
         if let Some(val) = is_placing {
             self.is_placing = val;
-        }
-
-        if let Some(val) = is_in_check {
-            self.is_in_check = val;
-        }
-
-        if let Some(val) = is_white_turn {
-            self.is_white_turn = val;
-        }
-
-        if let Some(val) = castle_flags {
-            self.castle_flags = val;
-        }
-
-        if let Some(val) = pawn_moved_2_steps {
-            self.pawn_moved_2_steps = val;
         }
 
         if let Some(val) = selected_piece {

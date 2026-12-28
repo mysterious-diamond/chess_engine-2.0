@@ -2,7 +2,7 @@
 // TIDY UP CODE
 
 use crate::{
-    engine::{decode_castle_flags, decode_move_data, generate_move},
+    engine::{decode_castle_flags, decode_move_data, encode_castle_flags, generate_move},
     game::Piece,
 };
 
@@ -20,6 +20,15 @@ pub struct Board {
     pub br: u64,
     pub bq: u64,
     pub bk: u64,
+    pub game_flags: GameFlags,
+}
+
+#[derive(Clone, Copy)]
+pub struct GameFlags {
+    pub is_in_check: bool,
+    pub is_white_turn: bool,
+    pub castle_flags: u8,
+    pub pawn_moved_2_steps: Option<u16>,
 }
 
 impl Board {
@@ -37,6 +46,7 @@ impl Board {
             br: 9295429630892703744,
             bq: 576460752303423488,
             bk: 1152921504606846976,
+            game_flags: GameFlags::new(),
         }
     }
 
@@ -71,7 +81,29 @@ impl Board {
             None
         }
     }
-    pub fn move_piece(&mut self, piece: Piece, move_data: u32, pawn_moved_2_steps: Option<u16>) {
+    pub fn handle_move(&mut self, move_data: u32) {
+        let (origin, target, _, _, _, _) = decode_move_data(move_data);
+        let piece = self.get_piece_on_cell(origin as u16).unwrap();
+
+        self.move_piece(piece, move_data);
+        let is_white_turn = !self.game_flags.is_white_turn;
+        let is_check = self.is_in_check(!is_white_turn);
+
+        let castle_flags = self.get_new_castling_flags(piece, origin as u16);
+        let pawn_moved_2_steps = if origin.abs_diff(target) == 16 {
+            Some(target as u16)
+        } else {
+            None
+        };
+
+        self.game_flags.change_game_flags(
+            is_check,
+            is_white_turn,
+            castle_flags,
+            pawn_moved_2_steps,
+        );
+    }
+    pub fn move_piece(&mut self, piece: Piece, move_data: u32) {
         let (origin, target, is_castle, _, is_capture, is_en_passant) = decode_move_data(move_data);
 
         if is_capture {
@@ -89,7 +121,7 @@ impl Board {
         }
 
         if is_en_passant {
-            self.handle_en_passant(pawn_moved_2_steps);
+            self.handle_en_passant();
         }
     }
     pub fn toggle_piece_on_cell(&mut self, piece: Piece, cell: u16) {
@@ -131,18 +163,13 @@ impl Board {
 
         0
     }
-    pub fn is_in_check(
-        &self,
-        is_white: bool,
-        castle_flags: u8,
-        pawn_moved_2_steps: Option<u16>,
-    ) -> bool {
+    pub fn is_in_check(&self, is_white: bool) -> bool {
         for i in 0u16..64 {
             let piece = self.get_piece_on_cell(i);
             let king_cell = self.get_king_cell(is_white);
 
             if let Some(p) = piece {
-                let moves = self.get_legal_moves_of_piece(p, i, castle_flags, pawn_moved_2_steps);
+                let moves = self.get_legal_moves_of_piece(p, i);
                 for move_data in moves {
                     let (_, target, _, _, _, _) = decode_move_data(move_data);
                     if target as u16 == king_cell {
@@ -155,52 +182,33 @@ impl Board {
         false
     }
 
-    pub fn get_strictly_legal_moves_of_piece(
-        &self,
-        piece: Piece,
-        pos: u16,
-        castle_flags: u8,
-        pawn_moved_2_steps: Option<u16>,
-    ) -> Vec<u32> {
-        let moves = self.get_legal_moves_of_piece(piece, pos, castle_flags, pawn_moved_2_steps);
+    pub fn get_strictly_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
+        let moves = self.get_legal_moves_of_piece(piece, pos);
         let mut new_moves: Vec<u32> = Vec::new();
 
         let mut test_board = *self;
         for move_data in moves {
-            test_board.move_piece(piece, move_data, pawn_moved_2_steps);
+            test_board.move_piece(piece, move_data);
 
-            if !test_board.is_in_check(
-                test_board.is_piece_white(piece),
-                castle_flags,
-                pawn_moved_2_steps,
-            ) {
+            if !test_board.is_in_check(test_board.is_piece_white(piece)) {
                 new_moves.push(move_data);
             }
         }
 
         new_moves
     }
-
-    fn get_legal_moves_of_piece(
-        &self,
-        piece: Piece,
-        pos: u16,
-        castle_flags: u8,
-        pawn_moved_2_steps: Option<u16>,
-    ) -> Vec<u32> {
+    fn get_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
         match piece {
-            Piece::WhitePawn | Piece::BlackPawn => {
-                self.get_pawn_legal_moves(pos, pawn_moved_2_steps)
-            }
+            Piece::WhitePawn | Piece::BlackPawn => self.get_pawn_legal_moves(pos),
             Piece::WhiteKnight | Piece::BlackKnight => self.get_knight_legal_moves(pos),
             Piece::WhiteBishop | Piece::BlackBishop => self.get_bishop_legal_moves(pos),
             Piece::WhiteRook | Piece::BlackRook => self.get_rook_legal_moves(pos),
             Piece::WhiteQueen | Piece::BlackQueen => self.get_queen_legal_moves(pos),
-            Piece::WhiteKing | Piece::BlackKing => self.get_king_legal_moves(pos, castle_flags),
+            Piece::WhiteKing | Piece::BlackKing => self.get_king_legal_moves(pos),
         }
     }
 
-    fn get_pawn_legal_moves(&self, pos: u16, pawn_moved_2_steps: Option<u16>) -> Vec<u32> {
+    fn get_pawn_legal_moves(&self, pos: u16) -> Vec<u32> {
         let mut moves: Vec<u32> = Vec::new();
         let is_white = self.is_piece_white(self.get_piece_on_cell(pos).unwrap());
         let dir: i8 = if is_white { 1 } else { -1 };
@@ -208,7 +216,7 @@ impl Board {
         self.insert_pawn_forward_moves(&mut moves, pos);
         self.insert_pawn_diag_moves(&mut moves, pos);
 
-        if let Some(moved_pos) = pawn_moved_2_steps
+        if let Some(moved_pos) = self.game_flags.pawn_moved_2_steps
             && pos.abs_diff(moved_pos) == 1
         {
             let target = (moved_pos as i8 + 8 * dir) as u8;
@@ -327,7 +335,7 @@ impl Board {
 
         moves
     }
-    fn get_king_legal_moves(&self, pos: u16, castle_flags: u8) -> Vec<u32> {
+    fn get_king_legal_moves(&self, pos: u16) -> Vec<u32> {
         let mut moves: Vec<u32> = Vec::new();
 
         self.insert_king_normal_moves(&mut moves, pos);
@@ -335,6 +343,7 @@ impl Board {
         let piece = self.get_piece_on_cell(pos).unwrap();
         let is_team_white = self.is_piece_white(piece);
 
+        let castle_flags = self.game_flags.castle_flags;
         let (ws_castle, wl_castle, bs_castle, bl_castle) = decode_castle_flags(castle_flags);
         let flags = [ws_castle, wl_castle, bs_castle, bl_castle];
         let numbers: Vec<(u16, u16, u8)> = vec![(4, 7, 6), (4, 0, 2), (60, 63, 62), (60, 56, 58)];
@@ -361,8 +370,8 @@ impl Board {
         moves
     }
 
-    fn handle_en_passant(&mut self, pawn_moved_2_steps: Option<u16>) {
-        let capture_cell = pawn_moved_2_steps;
+    fn handle_en_passant(&mut self) {
+        let capture_cell = self.game_flags.pawn_moved_2_steps;
         let capture_cell = if let Some(val) = capture_cell {
             val
         } else {
@@ -388,6 +397,44 @@ impl Board {
             self.toggle_piece_on_cell(rook.unwrap(), second_pos);
             self.toggle_piece_on_cell(rook.unwrap(), first_pos + 1);
         }
+    }
+    fn get_new_castling_flags(&self, piece: Piece, cell: u16) -> u8 {
+        // abbreviations, first letter is team, w = white, b = black.
+        // second letter is type of castle, l = long, s = short.
+        let (mut ws_castle, mut wl_castle, mut bs_castle, mut bl_castle) =
+            decode_castle_flags(self.game_flags.castle_flags);
+
+        if piece == Piece::WhiteKing {
+            ws_castle = false;
+            wl_castle = false;
+        }
+
+        if piece == Piece::BlackKing {
+            bs_castle = false;
+            bl_castle = false;
+        }
+
+        if piece == Piece::WhiteRook {
+            if cell == 0 {
+                wl_castle = false;
+            }
+
+            if cell == 7 {
+                ws_castle = false;
+            }
+        }
+
+        if piece == Piece::BlackRook {
+            if cell == 56 {
+                bl_castle = false;
+            }
+
+            if cell == 63 {
+                bs_castle = false;
+            }
+        }
+
+        encode_castle_flags(ws_castle, wl_castle, bs_castle, bl_castle)
     }
 
     fn insert_pawn_forward_moves(&self, moves: &mut Vec<u32>, pos: u16) {
@@ -588,5 +635,28 @@ impl Board {
         }
 
         is_rook_there && is_path_clear
+    }
+}
+
+impl GameFlags {
+    pub fn new() -> GameFlags {
+        GameFlags {
+            is_in_check: false,
+            is_white_turn: true,
+            castle_flags: encode_castle_flags(true, true, true, true),
+            pawn_moved_2_steps: None,
+        }
+    }
+    pub fn change_game_flags(
+        &mut self,
+        is_in_check: bool,
+        is_white_turn: bool,
+        castle_flags: u8,
+        pawn_moved_2_steps: Option<u16>,
+    ) {
+        self.is_in_check = is_in_check;
+        self.is_white_turn = is_white_turn;
+        self.castle_flags = castle_flags;
+        self.pawn_moved_2_steps = pawn_moved_2_steps;
     }
 }
