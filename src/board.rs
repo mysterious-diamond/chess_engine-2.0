@@ -27,6 +27,7 @@ pub struct Board {
 pub struct GameFlags {
     pub is_in_check: bool,
     pub is_white_turn: bool,
+    pub is_promotion_available: bool,
     pub is_game_ended: bool,
     pub castle_flags: u8,
     pub pawn_moved_2_steps: Option<u16>,
@@ -83,7 +84,11 @@ impl Board {
         }
     }
     pub fn handle_move(&mut self, move_data: u32) {
-        let (origin, target, _, _, _, _) = decode_move_data(move_data);
+        if self.game_flags.is_promotion_available {
+            return;
+        }
+
+        let (origin, target, _, is_promote, _, _) = decode_move_data(move_data);
         let piece = self.get_piece_on_cell(origin as u16).unwrap();
 
         self.move_piece(piece, move_data);
@@ -100,6 +105,7 @@ impl Board {
         self.game_flags.change_game_flags(
             is_check,
             is_white_turn,
+            is_promote,
             self.has_game_ended(),
             castle_flags,
             pawn_moved_2_steps,
@@ -126,21 +132,19 @@ impl Board {
             self.handle_en_passant();
         }
     }
-    pub fn toggle_piece_on_cell(&mut self, piece: Piece, cell: u16) {
-        match piece {
-            Piece::WhitePawn => self.wp ^= 1u64 << cell,
-            Piece::WhiteKnight => self.wn ^= 1u64 << cell,
-            Piece::WhiteBishop => self.wb ^= 1u64 << cell,
-            Piece::WhiteRook => self.wr ^= 1u64 << cell,
-            Piece::WhiteQueen => self.wq ^= 1u64 << cell,
-            Piece::WhiteKing => self.wk ^= 1u64 << cell,
-            Piece::BlackPawn => self.bp ^= 1u64 << cell,
-            Piece::BlackKnight => self.bn ^= 1u64 << cell,
-            Piece::BlackBishop => self.bb ^= 1u64 << cell,
-            Piece::BlackRook => self.br ^= 1u64 << cell,
-            Piece::BlackQueen => self.bq ^= 1u64 << cell,
-            Piece::BlackKing => self.bk ^= 1u64 << cell,
+    pub fn promote_pawn(&mut self, new_piece: Piece) {
+        if !self.game_flags.is_promotion_available {
+            panic!("promote_pawn func called while promotion flag is off");
         }
+
+        let cell = self
+            .get_promotion_pawn_cell()
+            .expect("No pawn found in promotion row");
+        let pawn = self.get_piece_on_cell(cell).unwrap();
+
+        self.toggle_piece_on_cell(pawn, cell);
+        self.toggle_piece_on_cell(new_piece, cell);
+        self.game_flags.is_promotion_available = false;
     }
 
     pub fn is_piece_white(&self, piece: Piece) -> bool {
@@ -183,29 +187,19 @@ impl Board {
         new_moves
     }
     pub fn is_in_check(&self, is_white: bool) -> bool {
-        for i in 0u16..64 {
-            let piece = self.get_piece_on_cell(i);
+        let moves = self.get_all_legal_moves_of_team(is_white);
+        for move_data in moves {
+            let (_, target, _, _, _, _) = decode_move_data(move_data);
             let king_cell = self.get_king_cell(is_white);
 
-            if let Some(p) = piece {
-                let moves = self.get_legal_moves_of_piece(p, i);
-                for move_data in moves {
-                    let (_, target, _, _, _, _) = decode_move_data(move_data);
-                    if target as u16 == king_cell {
-                        return true;
-                    }
-                }
+            if target as u16 == king_cell {
+                return true;
             }
         }
 
         false
     }
-
-    fn has_game_ended(&self) -> bool {
-        let moves = self.get_all_legal_moves(self.game_flags.is_white_turn);
-        moves.is_empty()
-    }
-    fn get_all_legal_moves(&self, is_white: bool) -> Vec<u32> {
+    pub fn get_all_legal_moves_of_team(&self, is_white: bool) -> Vec<u32> {
         let mut moves: Vec<u32> = Vec::new();
 
         for cell in 0u16..64 {
@@ -214,11 +208,16 @@ impl Board {
             if let Some(val) = piece
                 && self.is_piece_white(val) == is_white
             {
-                moves.append(&mut self.get_legal_moves_of_piece(val, cell));
+                moves.append(&mut self.get_strictly_legal_moves_of_piece(val, cell));
             }
         }
 
         moves
+    }
+
+    fn has_game_ended(&self) -> bool {
+        let moves = self.get_all_legal_moves_of_team(self.game_flags.is_white_turn);
+        moves.is_empty()
     }
     fn get_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
         match piece {
@@ -232,8 +231,6 @@ impl Board {
     }
 
     fn get_pawn_legal_moves(&self, pos: u16) -> Vec<u32> {
-        println!("{}", pos);
-
         let mut moves: Vec<u32> = Vec::new();
         let is_white = self.is_piece_white(self.get_piece_on_cell(pos).unwrap());
         let dir: i8 = if is_white { 1 } else { -1 };
@@ -421,6 +418,22 @@ impl Board {
             rook = self.get_piece_on_cell(second_pos);
             self.toggle_piece_on_cell(rook.unwrap(), second_pos);
             self.toggle_piece_on_cell(rook.unwrap(), first_pos + 1);
+        }
+    }
+    fn toggle_piece_on_cell(&mut self, piece: Piece, cell: u16) {
+        match piece {
+            Piece::WhitePawn => self.wp ^= 1u64 << cell,
+            Piece::WhiteKnight => self.wn ^= 1u64 << cell,
+            Piece::WhiteBishop => self.wb ^= 1u64 << cell,
+            Piece::WhiteRook => self.wr ^= 1u64 << cell,
+            Piece::WhiteQueen => self.wq ^= 1u64 << cell,
+            Piece::WhiteKing => self.wk ^= 1u64 << cell,
+            Piece::BlackPawn => self.bp ^= 1u64 << cell,
+            Piece::BlackKnight => self.bn ^= 1u64 << cell,
+            Piece::BlackBishop => self.bb ^= 1u64 << cell,
+            Piece::BlackRook => self.br ^= 1u64 << cell,
+            Piece::BlackQueen => self.bq ^= 1u64 << cell,
+            Piece::BlackKing => self.bk ^= 1u64 << cell,
         }
     }
     fn get_new_castling_flags(&self, piece: Piece, cell: u16) -> u8 {
@@ -661,6 +674,27 @@ impl Board {
 
         is_rook_there && is_path_clear
     }
+    fn get_promotion_pawn_cell(&self) -> Option<u16> {
+        for i in 56..64 {
+            let piece = self.get_piece_on_cell(i);
+            if let Some(val) = piece
+                && val == Piece::WhitePawn
+            {
+                return Some(i);
+            }
+        }
+
+        for i in 0..8 {
+            let piece = self.get_piece_on_cell(i);
+            if let Some(val) = piece
+                && val == Piece::WhitePawn
+            {
+                return Some(i);
+            }
+        }
+
+        None
+    }
 }
 
 impl GameFlags {
@@ -668,6 +702,7 @@ impl GameFlags {
         GameFlags {
             is_in_check: false,
             is_white_turn: true,
+            is_promotion_available: false,
             is_game_ended: false,
             castle_flags: encode_castle_flags(true, true, true, true),
             pawn_moved_2_steps: None,
@@ -677,12 +712,14 @@ impl GameFlags {
         &mut self,
         is_in_check: bool,
         is_white_turn: bool,
+        is_promotion_available: bool,
         is_game_ended: bool,
         castle_flags: u8,
         pawn_moved_2_steps: Option<u16>,
     ) {
         self.is_in_check = is_in_check;
         self.is_white_turn = is_white_turn;
+        self.is_promotion_available = is_promotion_available;
         self.is_game_ended = is_game_ended;
         self.castle_flags = castle_flags;
         self.pawn_moved_2_steps = pawn_moved_2_steps;

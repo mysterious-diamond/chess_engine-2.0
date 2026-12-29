@@ -10,6 +10,7 @@ use crate::game::{Game, chess_window};
 mod board;
 mod engine;
 mod game;
+mod pst;
 
 #[macroquad::main(chess_window)]
 async fn main() {

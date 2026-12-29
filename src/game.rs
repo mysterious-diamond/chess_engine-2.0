@@ -1,6 +1,3 @@
-// TODO:
-// TIDY UP CODE
-
 use macroquad::{
     audio::{PlaySoundParams, Sound, load_sound, play_sound, play_sound_once},
     color::{Color, RED, WHITE},
@@ -11,7 +8,10 @@ use macroquad::{
     window::Conf,
 };
 
-use crate::{board::Board, engine::decode_move_data};
+use crate::{
+    board::Board,
+    engine::{decode_move_data, get_engine_move},
+};
 
 pub const CELL_SIZE: f32 = 100.0;
 pub const HEIGHT: f32 = 8.0 * CELL_SIZE;
@@ -50,6 +50,7 @@ pub struct Sounds {
 #[derive(Clone)]
 pub struct PlacementFlags {
     pub is_placing: bool,
+    pub is_waiting_for_engine: bool,
     pub selected_piece: Option<Piece>,
     pub selected_legal_moves: Option<Vec<u32>>,
     pub selected_cell: u16,
@@ -81,6 +82,16 @@ impl Game {
         }
     }
     pub fn step(&mut self) {
+        if self.board.game_flags.is_game_ended {
+            return;
+        }
+
+        if self.placement_flags.is_waiting_for_engine {
+            let move_data = get_engine_move(self.board, 3, false);
+            self.board.handle_move(move_data);
+            self.placement_flags.is_waiting_for_engine = false;
+        }
+
         if is_mouse_button_pressed(MouseButton::Left) {
             self.handle_placement();
         }
@@ -196,6 +207,7 @@ impl Game {
 
             self.placement_flags.change_placement_flags(
                 Some(true),
+                None,
                 Some(Some(val)),
                 Some(Some(legal_moves)),
                 Some(cell),
@@ -238,8 +250,13 @@ impl Game {
             play_sound_once(&self.sounds.illegal_sound);
         }
 
-        self.placement_flags
-            .change_placement_flags(Some(false), Some(None), Some(None), Some(0));
+        self.placement_flags.change_placement_flags(
+            Some(false),
+            Some(moved),
+            Some(None),
+            Some(None),
+            Some(0),
+        );
     }
 }
 
@@ -279,6 +296,7 @@ impl PlacementFlags {
     pub fn new() -> PlacementFlags {
         PlacementFlags {
             is_placing: false,
+            is_waiting_for_engine: false,
             selected_piece: None,
             selected_legal_moves: None,
             selected_cell: 0,
@@ -287,12 +305,17 @@ impl PlacementFlags {
     pub fn change_placement_flags(
         &mut self,
         is_placing: Option<bool>,
+        is_waiting_for_engine: Option<bool>,
         selected_piece: Option<Option<Piece>>,
         selected_legal_moves: Option<Option<Vec<u32>>>,
         selected_cell: Option<u16>,
     ) {
         if let Some(val) = is_placing {
             self.is_placing = val;
+        }
+
+        if let Some(val) = is_waiting_for_engine {
+            self.is_waiting_for_engine = val;
         }
 
         if let Some(val) = selected_piece {
