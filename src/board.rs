@@ -93,7 +93,7 @@ impl Board {
 
         self.move_piece(piece, move_data);
         let is_white_turn = !self.game_flags.is_white_turn;
-        let is_check = self.is_in_check(!is_white_turn);
+        let is_check = self.is_in_check(is_white_turn);
 
         let castle_flags = self.get_new_castling_flags(piece, origin as u16);
         let pawn_moved_2_steps = if origin.abs_diff(target) == 16 {
@@ -175,11 +175,11 @@ impl Board {
         let moves = self.get_legal_moves_of_piece(piece, pos);
         let mut new_moves: Vec<u32> = Vec::new();
 
-        let mut test_board = *self;
         for move_data in moves {
+            let mut test_board = *self;
             test_board.move_piece(piece, move_data);
 
-            if !test_board.is_in_check(test_board.is_piece_white(piece)) {
+            if !test_board.is_in_check(self.is_piece_white(piece)) {
                 new_moves.push(move_data);
             }
         }
@@ -187,7 +187,7 @@ impl Board {
         new_moves
     }
     pub fn is_in_check(&self, is_white: bool) -> bool {
-        let moves = self.get_all_legal_moves_of_team(is_white);
+        let moves = self.get_all_legal_moves_of_team(!is_white);
         for move_data in moves {
             let (_, target, _, _, _, _) = decode_move_data(move_data);
             let king_cell = self.get_king_cell(is_white);
@@ -199,7 +199,7 @@ impl Board {
 
         false
     }
-    pub fn get_all_legal_moves_of_team(&self, is_white: bool) -> Vec<u32> {
+    pub fn get_all_strictly_legal_moves_of_team(&self, is_white: bool) -> Vec<u32> {
         let mut moves: Vec<u32> = Vec::new();
 
         for cell in 0u16..64 {
@@ -216,8 +216,23 @@ impl Board {
     }
 
     fn has_game_ended(&self) -> bool {
-        let moves = self.get_all_legal_moves_of_team(self.game_flags.is_white_turn);
+        let moves = self.get_all_strictly_legal_moves_of_team(self.game_flags.is_white_turn);
         moves.is_empty()
+    }
+    fn get_all_legal_moves_of_team(&self, is_white: bool) -> Vec<u32> {
+        let mut moves: Vec<u32> = Vec::new();
+
+        for cell in 0u16..64 {
+            let piece = self.get_piece_on_cell(cell);
+
+            if let Some(val) = piece
+                && self.is_piece_white(val) == is_white
+            {
+                moves.append(&mut self.get_legal_moves_of_piece(val, cell));
+            }
+        }
+
+        moves
     }
     fn get_legal_moves_of_piece(&self, piece: Piece, pos: u16) -> Vec<u32> {
         match piece {

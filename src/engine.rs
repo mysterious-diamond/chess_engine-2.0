@@ -77,7 +77,7 @@ pub fn get_engine_move(board: Board, search_depth: u8, is_white: bool) -> u32 {
     let mut alpha = f64::NEG_INFINITY;
     let beta = f64::INFINITY;
 
-    let mut moves = board.get_all_legal_moves_of_team(is_white);
+    let mut moves = board.get_all_strictly_legal_moves_of_team(is_white);
     moves.sort_by_key(|m| if m & 2 == 2 { 0 } else { 1 });
 
     let mut chosen_move: u32 = 0;
@@ -104,7 +104,7 @@ fn search(board: Board, search_depth: u8, mut alpha: f64, beta: f64, is_white: b
         return quiescence(board, alpha, beta, is_white);
     }
 
-    let mut moves = board.get_all_legal_moves_of_team(is_white);
+    let mut moves = board.get_all_strictly_legal_moves_of_team(is_white);
     moves.sort_by_key(|m| -score_move(*m, board));
 
     for move_data in moves {
@@ -116,6 +116,9 @@ fn search(board: Board, search_depth: u8, mut alpha: f64, beta: f64, is_white: b
             .expect("no piece in origin");
 
         new_board.handle_move(move_data);
+        if new_board.game_flags.is_game_ended {
+            continue;
+        }
 
         if is_promote {
             new_board.promote_pawn(if new_board.is_piece_white(piece) {
@@ -152,7 +155,7 @@ fn quiescence(board: Board, mut alpha: f64, beta: f64, is_white: bool) -> f64 {
         alpha = eval;
     }
 
-    let moves = board.get_all_legal_moves_of_team(is_white);
+    let moves = board.get_all_strictly_legal_moves_of_team(is_white);
     let captures: Vec<u32> = moves.into_iter().filter(|&m| m & 1 == 1).collect();
 
     for move_data in captures {

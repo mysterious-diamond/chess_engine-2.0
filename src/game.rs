@@ -87,7 +87,7 @@ impl Game {
         }
 
         if self.placement_flags.is_waiting_for_engine {
-            let move_data = get_engine_move(self.board, 3, false);
+            let move_data = get_engine_move(self.board, 4, false);
             self.board.handle_move(move_data);
             self.placement_flags.is_waiting_for_engine = false;
         }
